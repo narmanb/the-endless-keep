@@ -18,9 +18,12 @@ var aim: RayCast3D
 var head: Node3D
 var stride := 0.0
 var winded := false
+var burst := Vector3.ZERO
+var stamina_delay := 0.0
 
 func _ready() -> void:
 	floor_snap_length = 0.2
+	collision_mask = 1 | 4
 	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.height = 1.75
@@ -59,19 +62,23 @@ func turn(relative: Vector2, scale: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	turn(Input.get_vector("look_left", "look_right", "look_up", "look_down"), 2.45 * delta)
-	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	movement = (movement + touch_motion).limit_length()
+	var movement := movement_input()
 	var moving := movement.length_squared() > 0.01
-	var sprinting := moving and not guarding and Input.is_action_pressed("sprint") and not winded
+	var sprinting := burst == Vector3.ZERO and moving and not guarding and Input.is_action_pressed("sprint") and not winded
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if guarding:
 		speed *= 0.6
-	var direction := basis * Vector3(movement.x, 0, movement.y)
-	velocity.x = move_toward(velocity.x, direction.x * speed, 25.0 * delta)
-	velocity.z = move_toward(velocity.z, direction.z * speed, 25.0 * delta)
+	var direction := basis * Vector3(movement.x, 0, movement.y) * speed
+	if burst != Vector3.ZERO:
+		direction = burst
+	var acceleration := 68.0 if burst != Vector3.ZERO else 25.0
+	velocity.x = move_toward(velocity.x, direction.x, acceleration * delta)
+	velocity.z = move_toward(velocity.z, direction.z, acceleration * delta)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
 	move_and_slide()
-	stamina = clampf(stamina + (-27.0 if sprinting else 18.0) * delta, 0.0, 100.0)
+	stamina_delay = maxf(0.0, stamina_delay - delta)
+	var regeneration := 18.0 if stamina_delay == 0.0 and not guarding else 0.0
+	stamina = clampf(stamina + (-27.0 if sprinting else regeneration) * delta, 0.0, 100.0)
 	winded = stamina == 0.0 or (winded and stamina < 22.0)
 
 	var planar_speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
@@ -87,9 +94,20 @@ func target() -> Node3D:
 		return hit
 	return null
 
+func movement_input() -> Vector2:
+	return (Input.get_vector("move_left", "move_right", "move_forward", "move_back") + touch_motion).limit_length()
+
+func spend_stamina(amount: float) -> bool:
+	if stamina < amount:
+		return false
+	stamina -= amount
+	stamina_delay = 0.48
+	return true
+
 func restore_stamina() -> void:
 	stamina = 100.0
 	winded = false
+	stamina_delay = 0.0
 
 func attack() -> void:
 	attack_requested.emit()

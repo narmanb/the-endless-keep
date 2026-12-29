@@ -7,6 +7,8 @@ New expeditions use a versioned graph of twelve authored rooms. The sanctuary st
 - The Oath Token opens the return shortcut through the Sentry Ward. The original route remains open for retreat. Loose masonry near the key chamber conceals a reliquary with a collectible seal.
 - Open the automap with **M**, **Y**, the touch **MAP** button, or the pause menu. It shows rooms you visited and their visible neighbors. Dashed routes are closed and crosses mark locks. Secret rooms enter the map when their entrance opens.
 
+![Automap at the Four Arches showing a locked gate and several unexplored rooms](captures/automap.png)
+
 ## Constraints
 
 Template bounds fit inside 16 m spacing. Centered sockets connect across one cardinal axis at floor height. The builder fills the gap with a collision-backed passage. Room-local shader lighting, fixtures and entry points rotate with the room. The graph validator rejects overlapping placements, incompatible or reused sockets, duplicate IDs, cyclic key dependencies and inaccessible rooms. It verifies that the objective can be reached with the key, the original route permits return, and the shortcut takes fewer connections. The authored six-room route is the fallback.

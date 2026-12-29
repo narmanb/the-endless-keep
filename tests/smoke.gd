@@ -203,6 +203,7 @@ func _run() -> void:
 
 func _launch() -> void:
 	keep = Game.instantiate()
+	keep.combat_enabled = false
 	keep.store = Store.new(save_path)
 	keep.preferences_path = preferences_path
 	add_child(keep)

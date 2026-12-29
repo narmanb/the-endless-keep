@@ -21,6 +21,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var game := Game.instantiate()
+	game.combat_enabled = false
 	var output := "user://gallery/"
 	DirAccess.make_dir_recursive_absolute(output)
 	print(ProjectSettings.globalize_path(output))

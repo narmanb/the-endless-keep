@@ -1,0 +1,216 @@
+extends Node3D
+
+signal reported(text: String)
+signal player_hurt(dead: bool)
+
+const Creature = preload("res://game/combat/creature.gd")
+const Fighter = preload("res://game/combat/fighter.gd")
+const Encounters = preload("res://game/combat/encounters.gd")
+const Foley = preload("res://game/combat/foley.gd")
+const Trap = preload("res://game/combat/floor_trap.gd")
+const Models = preload("res://game/art/combat_models.gd")
+
+var world: Node3D
+var explorer: CharacterBody3D
+var fighter: Fighter
+var sound: Foley
+var state: Dictionary
+var room_id := ""
+var creatures: Array[Creature] = []
+var placed := {}
+var check_timer := 0.0
+var tracked: Creature
+
+func _ready() -> void:
+	sound = Foley.new()
+	add_child(sound)
+	fighter = Fighter.new()
+	fighter.arena = self
+	fighter.explorer = explorer
+	explorer.attack_requested.connect(fighter.request.bind("light"))
+	explorer.guard_changed.connect(fighter.guard_started)
+	explorer.add_child(fighter)
+	fighter.health = state.combat.health
+	fighter.flasks = int(state.combat.flasks)
+	fighter.charges = int(state.combat.charges)
+	if not world.legacy:
+		var trap := Trap.new()
+		trap.arena = self
+		world.room_groups.hoist.add_child(trap)
+		trap.position = Vector3(0, 0.02, 0.64)
+
+func _physics_process(delta: float) -> void:
+	room_id = world.room_at(explorer.global_position)
+	check_timer -= delta
+	if check_timer > 0.0 or room_id.is_empty():
+		return
+	check_timer = 0.26
+	_spawn_room(room_id)
+	# Populate open neighbors before the player walks through the arch.
+	for link: Dictionary in world.links:
+		if not link.gate.is_empty() and not state.doors.has(link.gate):
+			continue
+		if link.a == room_id:
+			_spawn_room(link.b)
+		elif link.b == room_id:
+			_spawn_room(link.a)
+	var speed := Vector2(explorer.velocity.x, explorer.velocity.z).length()
+	if speed > 0.6:
+		noise(explorer.global_position, 8.9 if speed > 4.3 else 2.7)
+
+func _spawn_room(room_key: String) -> void:
+	var room: Dictionary = world.rooms_by_id[room_key]
+	var progressed: bool = state.items.has("barracks_oath_token")
+	var roster := Encounters.roster(room, progressed)
+	for index in roster.size():
+		var type: String = roster[index]
+		var id := "%s/%s" % [room_key, type]
+		if not placed.has(id) and not state.defeated.has(id):
+			_try_spawn(room, type, id, index)
+
+func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
+	var group: Node3D = world.room_groups[room.id]
+	var distance_from_center: float = minf(room.size.x * 0.29, 2.45)
+	var offsets: Array[Vector2] = [
+		Vector2(-distance_from_center, -2.5), Vector2(distance_from_center, -2.5),
+		Vector2(-distance_from_center, 2.5), Vector2(distance_from_center, 2.5),
+		Vector2(0, -room.size.z / 2 + 1.15), Vector2(0, room.size.z / 2 - 1.15),
+		Vector2(distance_from_center, 0), Vector2(-distance_from_center, 0),
+	]
+	var capsule := CapsuleShape3D.new()
+	var stats: Dictionary = Encounters.TYPES[type]
+	capsule.radius = 0.26 * stats.size + 0.09
+	capsule.height = 1.84 * stats.size
+	for index in offsets.size():
+		var offset := offsets[(index + slot * 3) % offsets.size()]
+		var point := group.to_global(Vector3(offset.x, 0.08, room.center_z + offset.y))
+		var spacing := 3.6 if type == "keeper" else 3.0
+		if explorer.global_position.distance_to(point) < spacing:
+			continue
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = capsule
+		query.transform.origin = point + Vector3.UP * (capsule.height * 0.5)
+		query.collision_mask = 1 | Creature.LAYER
+		if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			continue
+		if creatures.any(func(other): return is_instance_valid(other) and other.global_position.distance_to(point) < 1.4):
+			continue
+		var foe := Creature.new()
+		foe.arena = self
+		foe.room_id = room.id
+		foe.id = id
+		foe.type = type
+		foe.position = to_local(point)
+		foe.rotation.y = group.global_rotation.y + (PI if offset.y < 0 else 0.0)
+		add_child(foe)
+		creatures.append(foe)
+		placed[id] = true
+		return
+
+func warning(foe: Creature) -> void:
+	tracked = foe
+	sound.play_effect("tell", foe.global_position)
+	report("Bell toll incoming" if foe.type == "watcher" else ("%s winds up" % foe.stats.name))
+
+func enemy_hit(foe: Creature) -> void:
+	tracked = foe
+	fighter.receive(foe.stats.damage, foe.global_position, foe)
+
+func defeated(foe: Creature) -> void:
+	creatures.erase(foe)
+	if tracked == foe:
+		tracked = null
+	if not state.defeated.has(foe.id):
+		state.defeated.append(foe.id)
+	report("%s defeated" % foe.stats.name)
+
+func noise(at: Vector3, reach: float) -> void:
+	for foe in creatures:
+		if is_instance_valid(foe) and foe.room_id == room_id and clear_line(at + Vector3.UP, foe.point(), explorer, foe):
+			foe.hears(at, reach)
+
+func player_hit(move: String, attack: Dictionary) -> void:
+	var eye: Vector3 = explorer.camera.global_position
+	var aim: Vector3 = -explorer.camera.global_basis.z
+	var target: Creature
+	var best: float = attack.reach
+	for foe in creatures:
+		if not is_instance_valid(foe) or foe.behavior == "dead":
+			continue
+		var offset := foe.point() - eye
+		var range_to := offset.length()
+		var arc := 0.982 if move == "spell" else (0.64 if move == "heavy" else 0.77)
+		if range_to <= best and aim.dot(offset.normalized()) >= arc and clear_line(eye, foe.point(), explorer, foe):
+			best = range_to
+			target = foe
+	if move == "spell":
+		var end := target.point() if target else _ray_end(eye, eye + aim * attack.reach)
+		_spell_trace(eye - Vector3.UP * 0.12, end)
+	if target:
+		tracked = target
+		sound.play_effect("hit", target.global_position)
+		if move == "heavy":
+			report("Heavy strike")
+		elif move == "spell":
+			report("Ember bolt hit")
+		else:
+			report("Strike landed")
+		target.damage(attack.hit, move == "heavy" and (target.type != "keeper" or target.behavior != "windup"))
+
+func clear_line(from: Vector3, to: Vector3, source: CollisionObject3D, target: CollisionObject3D = null) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | Creature.LAYER, [source.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit.get("collider") == target
+
+func _ray_end(from: Vector3, to: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | Creature.LAYER, [explorer.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.get("position", to)
+
+func bounded_step(foe: Creature, destination: Vector3) -> Vector3:
+	var room: Dictionary = world.rooms_by_id[foe.room_id]
+	var group: Node3D = world.room_groups[foe.room_id]
+	var local := group.to_local(destination)
+	var width: float = room.size.x * 0.5 - 0.56
+	var depth: float = room.size.z * 0.5 - 0.62
+	local.x = clampf(local.x, -width, width)
+	local.z = clampf(local.z, room.center_z - depth, room.center_z + depth)
+	local.y = 0.0
+	var end := group.to_global(local)
+	var from := foe.global_position + Vector3.UP * 0.83
+	if clear_line(from, end + Vector3.UP * 0.83, foe, explorer):
+		return end
+	# Local detours stay in the room. Test the center aisle and both flanks
+	# before following the nearest clear leg toward the destination.
+	var best := INF
+	var step := foe.global_position
+	for offset: Vector2 in [Vector2.ZERO, Vector2(-width * 0.76, -depth * 0.69),
+			Vector2(width * 0.76, -depth * 0.69), Vector2(-width * 0.76, depth * 0.69),
+			Vector2(width * 0.76, depth * 0.69)]:
+		var point := group.to_global(Vector3(offset.x, 0, room.center_z + offset.y))
+		var leg := point.distance_to(foe.global_position)
+		if leg < 0.72:
+			continue
+		var score := leg + end.distance_to(point)
+		if score < best and clear_line(from, point + Vector3.UP * 0.83, foe):
+			best = score
+			step = point
+	return step
+
+func patrol_offset(room: String, time: float) -> Vector3:
+	return world.room_groups[room].global_basis * Vector3(sin(time * 0.94) * 1.1, 0, cos(time * 0.68) * 0.52)
+
+func _spell_trace(from: Vector3, to: Vector3) -> void:
+	var effect := Models.box(self, to_local((from + to) * 0.5), Vector3(0.061, 0.061, from.distance_to(to)), Models.MOON)
+	if from.distance_squared_to(to) > 0.0001:
+		effect.look_at(to)
+	var fade := create_tween()
+	fade.tween_property(effect, "scale:x", 0.0, 0.13)
+	fade.parallel().tween_property(effect, "scale:y", 0.0, 0.13)
+	fade.tween_callback(effect.queue_free)
+
+func report(message: String) -> void:
+	reported.emit(message)
+
+func hurt(dead: bool) -> void:
+	player_hurt.emit(dead)

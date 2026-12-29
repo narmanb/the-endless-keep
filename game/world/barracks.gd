@@ -7,6 +7,8 @@ const Expedition = preload("res://game/world/expedition_layout.gd")
 const Fixture = preload("res://game/world/fixture.gd")
 const Kit = preload("res://game/art/keep_kit.gd")
 const Paint = preload("res://game/art/pigments.gd")
+const Encounters = preload("res://game/combat/encounters.gd")
+const Models = preload("res://game/art/combat_models.gd")
 const SKY = preload("res://game/art/twilight.gdshader")
 const ITEM_ID := "barracks_oath_token"
 
@@ -19,11 +21,14 @@ var room_groups := {}
 var links: Array = []
 var inventory: Array
 var legacy: bool
+var guard_objective := false
+var slain: Array
 
 func build(state: Dictionary) -> void:
 	plan = state.layout
 	legacy = plan.version == 1
 	inventory = state.items
+	slain = state.defeated
 	_prepare_rooms(int(state.seed))
 	# The illustrated sky supplies no image-based lighting. Draw a distant
 	# dome so the Compatibility renderer can skip radiance cubemap generation.
@@ -377,13 +382,33 @@ func _quarters(kit: Kit, room: Dictionary) -> void:
 func _hearth_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	spawns.hearth = Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 1.0))
 	kit.shrine()
-	_fixture(kit,"hearth", "checkpoint", "Rest and save at the Last Hearth",
+	_fixture(kit, "hearth", "checkpoint", "Rest and save at the Last Hearth",
 		Vector3(0.96, 0.82, room.center_z + 1), Vector3(0.73, 1.64, 0.62))
 	kit.gate()
 	var gate := _fixture(kit,"barracks_gate", "door", "Raise the Barracks gate",
 		Vector3(0, 1.3, room.exit_z), Vector3(2.22, 2.6, 0.22))
 	if state.doors.has("barracks_gate"):
 		gate.consume()
+	var tender := Node3D.new()
+	var point := Vector3(3.62, 0.0, room.center_z - 0.9)
+	kit.host.add_child(tender)
+	tender.position = point
+	tender.rotation.y = 0.42
+	Models.creature(tender, "pilgrim", 0.94)
+	var actor := Fixture.new()
+	actor.id = "hearth_tender"
+	actor.kind = "talk"
+	actor.caption = "Talk to the hearth tender"
+	actor.position = point + Vector3.UP * 0.88
+	var interact_shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.30
+	capsule.height = 1.76
+	interact_shape.shape = capsule
+	actor.add_child(interact_shape)
+	kit.host.add_child(actor)
+	actor.used.connect(_fixture_used)
+	fixtures[actor.id] = actor
 
 func _watch_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	spawns.watch_post = kit.host.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, room.center_z))
@@ -414,6 +439,9 @@ func _fixture(kit: Kit, id: String, kind: String, label: String, point: Vector3,
 	return fixture
 
 func _fixture_used(fixture: Fixture) -> void:
+	if guard_objective and fixture.id == ITEM_ID and not slain.has(Encounters.KEEPER_ID):
+		interacted.emit("locked", "warden")
+		return
 	if not fixture.required_item.is_empty() and not inventory.has(fixture.required_item):
 		interacted.emit("locked", fixture.required_item)
 		return

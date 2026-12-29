@@ -56,9 +56,9 @@ RGB values below are artistic multipliers in the Compatibility shader. Each room
 - Flames and additive sparks animate at 12 steps/s. Warm intensity varies by 3.4%. Fade fire sprites from 13 to 24 m. Dust moves in five translucent shafts at the cistern window. The cloud and moon shader runs on a distant dome. The scene uses zero dynamic shadow maps and zero full-screen post passes.
 - World resolution defaults to 180p. Settings cycle through 360p, 540p and native. Preserve aspect ratio and cap height at the window height. Keep text and touch targets on the window canvas.
 
-## Creature standard for Phase 4
+## Creature standard
 
-Start with low-poly silhouettes and small, palette-limited brush textures. Match 71 texels/m on armor and cloth. Use broad shoulder and helmet profiles to separate armored guards from low, asymmetric scavengers. Test the outer contour against the darkest gate bay and the brightest cistern window at 180p. Reserve one high-value accent for the attacking limb or weapon. Block poses at 12 steps/s and keep root motion, collision, aiming and hit windows at the physics rate. Test anticipation, strike and recovery in the same lighting as the player. Creature implementation and timing validation belong to the combat phase.
+Start with low-poly silhouettes and small, palette-limited brush textures. Match 71 texels/m on armor and cloth. Use broad shoulder and helmet profiles to separate armored guards from low, asymmetric scavengers. Test the outer contour against the darkest gate bay and the brightest cistern window at 180p. Reserve one high-value accent for the attacking limb or weapon. Block poses at 12 steps/s and keep root motion, collision, aiming and hit windows at the physics rate. Test anticipation, strike and recovery in the same lighting as the player. The combat slice includes four low-poly silhouettes. The Ash Guard uses broad iron shoulders, the Rag Scuttler stays low, the Bell Watcher carries a turquoise staff, and the Cinder Warden uses horns and layered armor. Limb animation steps at 12 poses per second. See the [combat guide](COMBAT.md) for timing.
 
 ## Reproduce
 

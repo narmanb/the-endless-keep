@@ -8,6 +8,7 @@ const INK := Color("#151418")
 const PAPER := Color("#ebe1cb")
 const BRASS := Color("#e6ba83")
 const MUTED := Color("#bcb0a2")
+const CRIMSON := Color("#c16c64")
 
 var safe: Control
 var hud: Control
@@ -18,6 +19,12 @@ var item_label: Label
 var prompt: Label
 var notice: Label
 var stamina_bar: ProgressBar
+var health_bar: ProgressBar
+var enemy_bar: ProgressBar
+var enemy_label: Label
+var supplies: Label
+var damage_flash: Panel
+var flash_tween: Tween
 var touch_buttons: Dictionary = {}
 var touch_visible := false
 var preferred_scale := 1.0
@@ -95,13 +102,35 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 			_caption("Starting over replaces your current checkpoint.")
 			_button("Cancel", "back")
 			_button("Start New Game", "start")
+		"fallen":
+			_heading("You fell in the Keep", 35)
+			_caption("Resume from your last checkpoint to recover health and supplies.")
+			_button("Resume checkpoint", "continue", not can_continue)
+			_button("Return to Title", "title")
 		"pause":
 			_heading("Expedition paused", 35)
 			_button("Resume", "resume")
 			_button("Automap", "map")
+			_button("Controls", "controls")
 			_button("Settings", "settings")
 			_button("Return to Title", "title")
 			_caption("Your progress resumes from the last saved checkpoint.")
+		"controls":
+			_heading("Controls", 35)
+			if touch_visible:
+				_caption("Swipe left to move and right to look. Use ACT to interact.")
+				_caption("Tap STRIKE for a light blow. Hold and release for a heavy strike.")
+				_caption("Hold GUARD. Tap DODGE to step away and BOLT to cast. HEAL uses a draught.")
+			elif using_pad:
+				_caption("Sticks move and look. A interacts. Y opens the map.")
+				_caption("RB strikes. RT uses a heavy strike. LB guards. B dodges.")
+				_caption("X casts an ember bolt. D-pad Up drinks a draught.")
+			else:
+				_caption("WASD moves. Mouse looks. E interacts. M opens the map.")
+				_caption("Left click strikes. Right click or F uses a heavy strike. Q guards. Space dodges.")
+				_caption("R casts an ember bolt. H drinks a draught.")
+			_caption("Raise your guard just before impact for a perfect guard.")
+			_button("Back", "back")
 		"map":
 			_heading("Forgotten Barracks", 35)
 			map_location = Label.new()
@@ -185,7 +214,7 @@ func update_touch_state(moving: bool, guarding: bool) -> void:
 func touch_action(at: Vector2) -> String:
 	if not touch_visible:
 		return ""
-	for action in ["interact", "attack", "guard", "pause", "map"]:
+	for action in ["interact", "attack", "guard", "pause", "map", "dodge", "spell", "heal"]:
 		if touch_buttons[action].get_global_rect().has_point(at):
 			return action
 	return ""
@@ -234,7 +263,27 @@ func _build_hud() -> void:
 	stamina_bar.offset_top = -32
 	stamina_bar.offset_bottom = -24
 
-	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"]]:
+	health_bar = _meter(PRESET_TOP_LEFT, Rect2(0, 64, 156, 9), CRIMSON, 100.0)
+	supplies = _hud_text(PRESET_TOP_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
+	supplies.position.y = 78
+	enemy_label = _hud_text(PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
+	enemy_label.offset_left = -180
+	enemy_label.offset_right = 180
+	enemy_label.offset_top = 8
+	enemy_bar = _meter(PRESET_CENTER_TOP, Rect2(-107, 41, 214, 7), CRIMSON, 1.0)
+	enemy_bar.hide()
+	damage_flash = Panel.new()
+	damage_flash.mouse_filter = MOUSE_FILTER_IGNORE
+	var vignette := StyleBoxFlat.new()
+	vignette.bg_color = Color(0.31, 0.05, 0.065, 0.11)
+	vignette.border_color = Color(0.74, 0.19, 0.16, 0.46)
+	vignette.set_border_width_all(5)
+	damage_flash.add_theme_stylebox_override("panel", vignette)
+	hud.add_child(damage_flash)
+	damage_flash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	damage_flash.modulate.a = 0.0
+
+	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"], ["dodge", "DODGE"], ["spell", "BOLT"], ["heal", "HEAL"]]:
 		var label := Label.new()
 		label.text = entry[1]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -243,6 +292,37 @@ func _build_hud() -> void:
 		label.add_theme_stylebox_override("normal", _style(Color("#1b171fce"), Color("#b39370"), 0))
 		hud.add_child(label)
 		touch_buttons[entry[0]] = label
+
+func _meter(anchor: int, bounds: Rect2, color: Color, maximum: float) -> ProgressBar:
+	var meter := ProgressBar.new()
+	meter.max_value = maximum
+	meter.show_percentage = false
+	meter.mouse_filter = MOUSE_FILTER_IGNORE
+	meter.add_theme_stylebox_override("background", _style(INK, Color("#725a44"), 0))
+	meter.add_theme_stylebox_override("fill", _style(color, color, 0))
+	hud.add_child(meter)
+	meter.set_anchors_and_offsets_preset(anchor)
+	meter.offset_left = bounds.position.x
+	meter.offset_top = bounds.position.y
+	meter.offset_right = bounds.end.x
+	meter.offset_bottom = bounds.end.y
+	return meter
+
+func update_combat(health: float, flasks: int, charges: int, threat: String, remaining: float) -> void:
+	health_bar.visible = health >= 0.0
+	supplies.visible = health >= 0.0
+	health_bar.value = health
+	supplies.text = "Draughts %d   ·   Bolts %d" % [flasks, charges]
+	enemy_label.text = threat
+	enemy_bar.visible = not threat.is_empty()
+	enemy_bar.value = remaining
+
+func flash_damage() -> void:
+	if flash_tween:
+		flash_tween.kill()
+	damage_flash.modulate.a = 1.0
+	flash_tween = create_tween()
+	flash_tween.tween_property(damage_flash, "modulate:a", 0.0, 0.34)
 
 func _layout() -> void:
 	if not is_instance_valid(hud):
@@ -268,6 +348,9 @@ func _layout() -> void:
 	_place_touch("guard", PRESET_BOTTOM_RIGHT, Rect2(-1.24 * unit, -2.5 * unit, unit, unit))
 	_place_touch("pause", PRESET_TOP_RIGHT, Rect2(-1.3 * unit, 0, 1.3 * unit, unit * 0.63))
 	_place_touch("map", PRESET_TOP_RIGHT, Rect2(-2.57 * unit, 0, 1.08 * unit, unit * 0.63))
+	_place_touch("spell", PRESET_TOP_RIGHT, Rect2(-2.57 * unit, unit * 0.79, 1.08 * unit, unit * 0.71))
+	_place_touch("heal", PRESET_TOP_RIGHT, Rect2(-1.3 * unit, unit * 0.79, 1.3 * unit, unit * 0.71))
+	_place_touch("dodge", PRESET_BOTTOM_RIGHT, Rect2(-3.74 * unit, -1.24 * unit, unit, unit))
 
 func _place_touch(action: String, anchor: int, bounds: Rect2) -> void:
 	var label: Label = touch_buttons[action]

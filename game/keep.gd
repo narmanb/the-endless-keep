@@ -7,7 +7,7 @@ const WorldView = preload("res://game/presentation/world_view.gd")
 const Interface = preload("res://game/ui/interface.gd")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const Preferences = preload("res://game/persistence/preferences.gd")
-const CombatIntent = preload("res://game/combat/combat_intent.gd")
+const Arena = preload("res://game/combat/arena.gd")
 
 var store := Store.new()
 var preferences_path := Preferences.PATH
@@ -18,8 +18,13 @@ var view: WorldView
 var ui: Interface
 var world: Barracks
 var player: Explorer
+var combat: Arena
+var combat_enabled := true
+var attack_finger := -1
+var attack_hold := 0.0
 var page := "title"
 var settings_origin := "title"
+var controls_origin := "pause"
 var move_finger := -1
 var look_finger := -1
 var guard_finger := -1
@@ -49,6 +54,7 @@ func _build_run(data: Dictionary) -> void:
 		world.queue_free()
 	state = data.duplicate(true)
 	world = Barracks.new()
+	world.guard_objective = combat_enabled
 	view.world.add_child(world)
 	world.build(state)
 	world.interacted.connect(_world_interaction)
@@ -58,7 +64,17 @@ func _build_run(data: Dictionary) -> void:
 	current_room = state.checkpoint
 	if not state.visited.has(current_room):
 		state.visited.append(current_room)
-	player.attack_requested.connect(func() -> void: _notice(CombatIntent.ATTACK_NOTICE, 1.2))
+	combat = null
+	if combat_enabled:
+		combat = Arena.new()
+		combat.world = world
+		combat.explorer = player
+		combat.state = state
+		combat.reported.connect(_notice)
+		combat.player_hurt.connect(_on_hurt)
+		world.add_child(combat)
+	else:
+		player.attack_requested.connect(func() -> void: _notice("Strike input ready", 1.2))
 	player.sway_enabled = preferences.sway
 	player.sensitivity = preferences.sensitivity
 
@@ -73,7 +89,7 @@ func _show_page(next: String) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	if not Input.is_action_pressed("guard"):
 		pointer_guard_ready = true
-	var can_continue := page == "title" and not store.read().is_empty()
+	var can_continue := page in ["title", "fallen"] and not store.read().is_empty()
 	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences)
 	if page == "map":
 		ui.map_location.text = "Last visited · " + world.rooms_by_id[current_room].name
@@ -101,6 +117,9 @@ func _command(action: String) -> void:
 		"map":
 			map_origin = page
 			_show_page("map")
+		"controls":
+			controls_origin = page
+			_show_page("controls")
 		"settings":
 			settings_origin = page
 			_show_page("settings")
@@ -131,6 +150,8 @@ func _back() -> void:
 			_show_page("")
 		"settings":
 			_show_page(settings_origin)
+		"controls":
+			_show_page(controls_origin)
 		"map":
 			_show_page(map_origin)
 		"confirm_new":
@@ -147,8 +168,17 @@ func _world_interaction(kind: String, id: String) -> void:
 				"hidden_cache": "A hidden reliquary lies beyond.",
 			}.get(id, "Passage opened."))
 		"locked":
-			_notice("Find the Iron Key in a side chamber." if id == "iron_key"
-				else "Recover the Oath Token to open the return shortcut.")
+			_notice({
+				"iron_key": "Find the Iron Key in a side chamber.",
+				"warden": "Defeat the Cinder Warden to claim the Oath Token.",
+			}.get(id, "Recover the Oath Token to open the return shortcut."))
+		"talk":
+			var hint := "Raise the gate and take the side path by the Four Arches to find the Iron Key."
+			if world.legacy:
+				hint = "The Watch Post is beyond the Dry Cistern. You can save there."
+			elif state.items.has("barracks_oath_token"):
+				hint = "You brought back the oath. Rest at the brazier before you leave again."
+			_notice(hint, 6.5)
 		"item":
 			state.items.append(id)
 			_notice({
@@ -159,11 +189,20 @@ func _world_interaction(kind: String, id: String) -> void:
 		"checkpoint":
 			var updated := state.duplicate(true)
 			updated.checkpoint = id
+			if is_instance_valid(combat):
+				var fighter := combat.fighter
+				updated.combat = Store.COMBAT_DEFAULT.duplicate() if id == "hearth" else {
+					"health": fighter.health, "flasks": fighter.flasks, "charges": fighter.charges,
+				}
 			if store.write(updated) != OK:
 				_notice("Checkpoint could not be saved.", 4.0)
 				return
 			state.checkpoint = id
-			player.restore_stamina()
+			state.combat = updated.combat
+			if id == "hearth" and is_instance_valid(combat):
+				combat.fighter.rest()
+			else:
+				player.restore_stamina()
 			_notice("Checkpoint saved.")
 
 func _interact() -> void:
@@ -177,9 +216,18 @@ func _process(delta: float) -> void:
 	if not Input.is_action_pressed("guard"):
 		pointer_guard_ready = true
 	var guarded := guard_finger >= 0 or (pointer_guard_ready and Input.is_action_pressed("guard"))
-	if guarded and not player.guarding:
-		_notice(CombatIntent.GUARD_NOTICE, 1.1)
+	if guarded and not player.guarding and not is_instance_valid(combat):
+		_notice("Guard held", 1.1)
 	player.set_guard(guarded)
+	if attack_finger >= 0:
+		attack_hold += delta
+	if is_instance_valid(combat):
+		var enemy := combat.tracked
+		var focus := is_instance_valid(enemy) and enemy.room_id == combat.room_id
+		ui.update_combat(combat.fighter.health, combat.fighter.flasks, combat.fighter.charges,
+			enemy.stats.name if focus else "", enemy.health / float(enemy.stats.health) if focus else 0.0)
+	else:
+		ui.update_combat(-1.0, 0, 0, "", 0.0)
 	ui.update_touch_state(move_finger >= 0, guarded)
 	if notice_seconds > 0:
 		notice_seconds -= delta
@@ -234,6 +282,12 @@ func _input(event: InputEvent) -> void:
 		_interact()
 	elif event.is_action_pressed("attack") and event.device != InputEvent.DEVICE_ID_EMULATION:
 		player.attack()
+	elif is_instance_valid(combat):
+		for move in ["heavy", "dodge", "spell", "heal"]:
+			if event.is_action_pressed(move):
+				combat.fighter.request(move)
+				get_viewport().set_input_as_handled()
+				return
 
 func _touch_contact(event: InputEventScreenTouch) -> void:
 	if not ui.touch_visible:
@@ -246,9 +300,14 @@ func _touch_contact(event: InputEventScreenTouch) -> void:
 			look_finger = -1
 		if event.index == guard_finger:
 			guard_finger = -1
+		if event.index == attack_finger:
+			if not event.canceled and is_instance_valid(combat):
+				combat.fighter.request("heavy" if attack_hold >= 0.32 else "light")
+			attack_finger = -1
 		return
 
-	match ui.touch_action(event.position):
+	var action := ui.touch_action(event.position)
+	match action:
 		"pause":
 			_show_page("pause")
 		"map":
@@ -259,7 +318,14 @@ func _touch_contact(event: InputEventScreenTouch) -> void:
 			if guard_finger < 0:
 				guard_finger = event.index
 		"attack":
-			player.attack()
+			if not is_instance_valid(combat):
+				player.attack()
+			elif attack_finger < 0:
+				attack_finger = event.index
+				attack_hold = 0.0
+		"dodge", "spell", "heal":
+			if is_instance_valid(combat):
+				combat.fighter.request(action)
 		_:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.5:
 				if move_finger < 0:
@@ -279,6 +345,8 @@ func _clear_touch() -> void:
 	move_finger = -1
 	look_finger = -1
 	guard_finger = -1
+	attack_finger = -1
+	attack_hold = 0.0
 	pointer_guard_ready = false
 	if is_instance_valid(player):
 		player.touch_motion = Vector2.ZERO
@@ -339,3 +407,10 @@ func _read_arguments() -> void:
 func _notice(text: String, seconds := 2.7) -> void:
 	ui.message(text)
 	notice_seconds = seconds
+
+
+func _on_hurt(dead: bool) -> void:
+	if dead:
+		_show_page("fallen")
+	else:
+		ui.flash_damage()

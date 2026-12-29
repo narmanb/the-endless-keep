@@ -9,12 +9,14 @@ Open `project.godot` and run the main scene, or run `godot --path .`. Start a ne
 | Move and look | WASD or arrows, mouse | Left and right sticks | Drag left and right halves independently |
 | Sprint | Left or right Shift | Left stick click | |
 | Interact | E | South face button | ACT |
-| Strike and guard | Left click and Q | Right and left bumpers | STRIKE and GUARD |
+| Light and heavy strike | Left click, right click or F | RB, RT | Tap or hold STRIKE |
+| Guard and dodge | Q, Space | LB, B | GUARD, DODGE |
+| Bolt and healing | R, H | X, D-pad Up | BOLT, HEAL |
 | Automap | M | Y | MAP |
 | Pause and resume | Esc | Start | PAUSE and Resume |
 | Fullscreen | F11 | Settings | |
 
-Strike and guard are input placeholders for the combat phase. Mobile shows touch controls by default. Desktop lets you enable the touch overlay in Settings. Settings also offers look sensitivity, camera sway, interface scale, and 180p, 360p, 540p, and native world rendering. The HUD renders separately at window resolution.
+Rest at the Last Hearth checkpoint to refill draughts and bolts. See the [combat guide](docs/COMBAT.md) for enemy tells and recovery. Mobile shows touch controls by default. Desktop lets you enable the touch overlay in Settings. Settings also offers look sensitivity, camera sway, interface scale, and 180p, 360p, 540p, and native world rendering. The HUD renders separately at window resolution.
 
 ## Verification
 
@@ -22,6 +24,7 @@ Run the smoke scene from the project directory.
 
 ```sh
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
+godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
 ```
 
 For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed chooses the route shape, room placements, and dressing. See [generation and navigation](docs/GENERATION.md).

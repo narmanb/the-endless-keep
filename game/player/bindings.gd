@@ -11,6 +11,7 @@ static func install() -> void:
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"sprint": [KEY_SHIFT], "interact": [KEY_E], "pause": [KEY_ESCAPE],
 		"map": [KEY_M], "fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
+		"heavy": [KEY_F], "dodge": [KEY_SPACE], "spell": [KEY_R], "heal": [KEY_H],
 	}
 	for action: String in keys:
 		InputMap.add_action(action)
@@ -22,7 +23,8 @@ static func install() -> void:
 	var buttons := {
 		"sprint": JOY_BUTTON_LEFT_STICK, "interact": JOY_BUTTON_A,
 		"pause": JOY_BUTTON_START, "map": JOY_BUTTON_Y, "attack": JOY_BUTTON_RIGHT_SHOULDER,
-		"guard": JOY_BUTTON_LEFT_SHOULDER,
+		"guard": JOY_BUTTON_LEFT_SHOULDER, "dodge": JOY_BUTTON_B,
+		"spell": JOY_BUTTON_X, "heal": JOY_BUTTON_DPAD_UP,
 	}
 	for action: String in buttons:
 		var button := InputEventJoypadButton.new()
@@ -43,6 +45,15 @@ static func install() -> void:
 		axis.axis = axes[action][0]
 		axis.axis_value = axes[action][1]
 		InputMap.action_add_event(action, axis)
+
+	InputMap.action_set_deadzone("heavy", 0.42)
+	var trigger := InputEventJoypadMotion.new()
+	trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+	trigger.axis_value = 1.0
+	InputMap.action_add_event("heavy", trigger)
+	var heavy_mouse := InputEventMouseButton.new()
+	heavy_mouse.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("heavy", heavy_mouse)
 
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT

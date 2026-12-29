@@ -85,3 +85,18 @@ static func _courses(image: Image, tile: int, rng: RandomNumberGenerator) -> voi
 						weight *= 0.66
 					var pixel := Vector2i(v, u) if tile == WOOD else Vector2i(u, v)
 					image.set_pixelv(pixel, image.get_pixelv(pixel) * weight)
+
+static var cached_combat: ImageTexture
+
+static func combat_texture() -> ImageTexture:
+	if cached_combat:
+		return cached_combat
+	var colors := atlas().get_image()
+	var finish := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var pigment := colors.get_pixel(256 + x, y)
+			var value := 0.54 + pigment.r * 0.56 + (0.12 if x < 3 or y < 2 else 0.0)
+			finish.set_pixel(x, y, Color(value, value * 0.98, value * 0.96))
+	cached_combat = ImageTexture.create_from_image(finish)
+	return cached_combat

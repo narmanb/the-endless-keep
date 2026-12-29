@@ -4,6 +4,7 @@ const Expedition = preload("res://game/world/expedition_layout.gd")
 const VERSION := 2
 const DEFAULT_SEED := 180013
 const MAX_SEED := 2147483647
+const COMBAT_DEFAULT := {"health": 100.0, "flasks": 2, "charges": 3}
 const CHECKPOINTS := ["hearth", "watch_post"]
 
 var path: String
@@ -15,6 +16,7 @@ static func new_run(seed: int) -> Dictionary:
 	return {
 		"version": VERSION, "seed": seed, "checkpoint": "hearth", "items": [], "doors": [],
 		"layout": Expedition.generate(seed), "visited": ["hearth"],
+		"combat": COMBAT_DEFAULT.duplicate(), "defeated": [],
 	}
 
 func read() -> Dictionary:
@@ -29,6 +31,10 @@ func read() -> Dictionary:
 		data.version = int(data.version)
 		data.seed = int(data.seed)
 		Expedition.normalize(data.layout)
+		if not data.has("combat"):
+			data.combat = COMBAT_DEFAULT.duplicate()
+		if not data.has("defeated"):
+			data.defeated = []
 		return data
 	return {}
 
@@ -55,6 +61,21 @@ static func valid(data: Variant) -> bool:
 		return true
 	if not Expedition.validate(data.get("layout")).is_empty() or not data.get("visited") is Array:
 		return false
+	if data.has("defeated"):
+		if not data.defeated is Array:
+			return false
+		for id: Variant in data.defeated:
+			if not id is String:
+				return false
+	if data.has("combat"):
+		if not data.combat is Dictionary:
+			return false
+		for key: String in COMBAT_DEFAULT:
+			var value: Variant = data.combat.get(key)
+			if not _number(value) or value < 0.0 or value > COMBAT_DEFAULT[key]:
+				return false
+			if (key == "health" and value == 0.0) or (key != "health" and value != floorf(value)):
+				return false
 	var known := ["hearth", "gatehouse", "armory", "cells", "cistern", "watch_post"]
 	if data.layout.version == Expedition.VERSION:
 		known = Expedition.by_id(data.layout).keys()

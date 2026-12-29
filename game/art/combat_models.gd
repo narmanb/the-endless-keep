@@ -105,8 +105,39 @@ static func creature(parent: Node3D, type: String, height_scale: float) -> Dicti
 		if type == "keeper" or thin:
 			box(head, Vector3(sign_x * 0.24, 0.18, 0.015), Vector3(0.09, 0.41, 0.12), GOLD, -sign_x * 0.39)
 
+	if type == "keeper":
+		# A broken sun crown and split crimson mantle, visible in the retreat pose.
+		for i in range(-2, 3):
+			var ray := Vector3.UP.rotated(Vector3.BACK, i * 0.48)
+			var h := 0.32 if i % 2 == 0 else 0.18
+			box(head, ray * (0.18 + h * 0.5) + Vector3.BACK * 0.12,
+				Vector3(0.078, h, 0.08), GOLD, i * 0.48)
+		box(head, Vector3(0, 0.15, -0.24), Vector3(0.115, 0.115, 0.045), FIRE, PI / 4)
+		for s in [-1, 1]:
+			box(head, Vector3(s * 0.163, -0.053, -0.21), Vector3(0.05, 0.21, 0.07), GOLD, -0.24 * s)
+			box(torso, Vector3(s * 0.32, 0.069, -0.22), Vector3(0.51, 0.14, 0.17), LINEN, 0.21 * s)
+			box(torso, Vector3(s * 0.22, 0.05, -0.316), Vector3(0.127, 0.127, 0.05), GOLD, PI / 4)
+			var mantle := pivot(torso, Vector3(s * 0.29, 0.03, 0.22))
+			mantle.rotation.x = -0.25
+			box(mantle, Vector3(0, -0.6, 0), Vector3(0.48, 1.18, 0.078), LINEN, 0.16 * s)
+			box(mantle, Vector3(s * 0.19, -0.6, 0), Vector3(0.046, 1.14, 0.088), GOLD, 0.16 * s)
+	elif type == "guard":
+		for i in 4:
+			box(head, Vector3(0, 0.245 - 0.03 * i, -0.07 + 0.09 * i), Vector3(0.09, 0.19, 0.1), LINEN, 0.09)
+	elif thin:
+		for i in range(-2, 3):
+			box(head, Vector3(i * 0.071, -0.12, -0.19), Vector3(0.047, 0.26 - absf(i) * 0.048, 0.04), GOLD)
+	elif low:
+		for s in [-1, 1]:
+			box(head, Vector3(0.12 * s, -0.12, -0.228), Vector3(0.067, 0.25, 0.066), EDGE, -0.41 * s)
+	elif pilgrim:
+		taper(head, Vector3(0, 0.085, 0.04), 0.257, 0.16, 0.31, LINEN, 7)
+		box(torso, Vector3(0, -0.19, -0.265), Vector3(0.13, 0.13, 0.07), GOLD, PI / 4)
+		box(torso, Vector3(0, -0.45, 0), Vector3(0.56, 0.09, 0.56), IRON)
+
 	var legs := []
 	var arms := []
+	var weapon: Node3D
 	for sign_x in [-1, 1]:
 		var leg := pivot(body, Vector3(sign_x * 0.19 * wide, 0.6 if low else 0.73, 0))
 		box(leg, Vector3(0, -0.33, 0), Vector3(0.18, 0.62, 0.21), coat)
@@ -126,13 +157,57 @@ static func creature(parent: Node3D, type: String, height_scale: float) -> Dicti
 				box(arm, Vector3(offset, -0.595, -0.065), Vector3(0.038, 0.25, 0.06), EDGE, offset)
 		elif sign_x == 1 and not pilgrim:
 			var grip := pivot(arm, Vector3(0, -0.55, -0.16))
+			weapon = grip
 			grip.rotation.x = -PI / 2
 			if thin:
 				box(grip, Vector3(0, 0.36, 0), Vector3(0.10, 1.36, 0.11), GOLD)
-				taper(grip, Vector3(0, 1.08, 0), 0.20, 0.08, 0.24, MOON, 4)
+				taper(grip, Vector3(0, 1.08, 0), 0.25, 0.09, 0.32, GOLD, 8)
+				taper(grip, Vector3(0, 0.91, 0), 0.29, 0.26, 0.07, MOON, 8)
+				box(grip, Vector3(0, 0.82, 0), Vector3.ONE * 0.13, MOON, PI / 4)
 			else:
 				blade(grip, 1.16 if type == "keeper" else 0.78)
+				if type == "keeper":
+					for side in [-1, 1]:
+						box(grip, Vector3(side * 0.11, 0.52, 0), Vector3(0.037, 1.06, 0.08), FIRE)
+						box(grip, Vector3(side * 0.24, 0.057, 0), Vector3(0.08, 0.26, 0.1), GOLD, side * 0.52)
 		elif type == "guard" or type == "keeper":
 			buckler(pivot(arm, Vector3(0, -0.36, -0.19)))
 
-	return {"body": body, "torso": torso, "legs": legs, "arms": arms, "height": height}
+	_batch_parts(body)
+	return {"body": body, "torso": torso, "legs": legs, "arms": arms,
+		"height": height, "head": head, "weapon": weapon}
+
+static var outfit: ShaderMaterial
+
+# Retain the pivot hierarchy, merging all rigid plates on each moving part.
+static func _batch_parts(root: Node3D) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var empty := true
+	for child in root.get_children():
+		if not child is MeshInstance3D:
+			_batch_parts(child)
+			continue
+		empty = false
+		var arrays: Array = child.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		surface.set_color(child.material_override.albedo_color)
+		for index in arrays[Mesh.ARRAY_INDEX]:
+			surface.set_normal(child.basis * normals[index])
+			surface.set_uv(uv[index])
+			surface.add_vertex(child.transform * points[index])
+		child.free()
+	if empty:
+		return
+	if not outfit:
+		outfit = ShaderMaterial.new()
+		outfit.shader = preload("res://game/art/regalia.gdshader")
+		outfit.set_shader_parameter("brush", preload("res://game/art/pigments.gd").combat_texture())
+	var rigid := MeshInstance3D.new()
+	surface.index()
+	rigid.mesh = surface.commit()
+	rigid.material_override = outfit
+	rigid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(rigid)

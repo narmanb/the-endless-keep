@@ -31,7 +31,7 @@ func _run() -> void:
 	_check(keep.store.read().seed == test_seed, "seed flag reaches persisted run")
 	var saved_layout: Dictionary = keep.store.read().layout
 	_check(Expedition.generate(test_seed) == saved_layout, "layout is deterministic and saved on creation")
-	_check(keep.world.rooms.size() == 12, "sanctuary connects to eleven Barracks rooms")
+	_check(keep.world.rooms.size() == 13, "sanctuary connects to twelve Barracks rooms")
 	await _key(KEY_M)
 	_check(keep.page == "map" and keep.ui.automap.positions.has("gatehouse"), "keyboard opens map with adjacent room")
 	_check(not keep.ui.automap.positions.has("cache"), "automap conceals secret room")
@@ -50,6 +50,9 @@ func _run() -> void:
 	if saved_layout.links.any(func(link): return link.a == "stores" and link.b == key_room):
 		await _follow([key_room, "crossing", junction, "stores"])
 	await _follow([junction, "crossing"])
+	await _follow(["belfry"])
+	await _play_bells()
+	await _follow(["crossing"])
 	await _try_gate("iron_gate", "crossing", "cistern", false)
 	await _key(KEY_M)
 	_check(keep.ui.automap.shown_links.any(func(link): return link.locked and link.b == "cistern"),
@@ -81,7 +84,7 @@ func _run() -> void:
 	await _key(KEY_E)
 	_check(keep.state.items.has("barracks_oath_token"), "pickup is collected")
 	_check(not keep.world.fixtures.barracks_oath_token.visible, "pickup disappears after collection")
-	_check(keep.store.read().items.is_empty(), "pickup awaits a checkpoint")
+	_check(not keep.store.read().items.has("barracks_oath_token"), "pickup awaits a checkpoint")
 
 	await _aim_at(keep.world.fixtures.watch_post)
 	_check(keep.player.target() == keep.world.fixtures.watch_post, "Watch Post checkpoint is targetable")
@@ -90,7 +93,14 @@ func _run() -> void:
 	_check(keep.store.read().visited.has("cache"), "checkpoint preserves discovered map")
 
 	await _try_gate("return_gate", "watch_post", "ward", true)
-	await _follow(["ward", junction, "gatehouse", "hearth"])
+	await _follow(["ward"])
+	await _walk_to(keep.world.room_center("ward") + Vector3(1.42, 0, -1.23))
+	await _aim_at(keep.world.fixtures.sentry_pay)
+	_check(keep.player.target() == keep.world.fixtures.sentry_pay, "scarred shield is reachable beside the bench")
+	await _key(KEY_E)
+	_check(keep.state.progress.marks == 12, "deserter cache yields twelve marks")
+	await _walk_to(keep.world.room_center("ward"))
+	await _follow([junction, "gatehouse", "hearth"])
 	_check(keep.world.room_at(keep.player.position) == "hearth", "physical shortcut returns to Last Hearth")
 	await _aim_at(keep.world.fixtures.hearth)
 	_check(keep.player.target() == keep.world.fixtures.hearth, "hearth is reachable and targetable")
@@ -125,6 +135,12 @@ func _run() -> void:
 
 	_check(keep.state.layout == saved_layout and keep.state.visited.has("cache"), "reload preserves layout and discovery")
 	_check(not keep.world.fixtures.return_gate.visible, "reload preserves open shortcut")
+
+	_check(keep.world.bells.solved and not keep.world.fixtures.roll.visible and
+		not keep.world.fixtures.bellheart.visible and keep.state.items.has("bellheart"),
+		"saved roll stays solved and collected reward stays claimed")
+	_check(not keep.world.fixtures.sentry_pay.visible and keep.state.progress.marks == 12,
+		"saved deserter pay cannot be claimed twice")
 
 	# Drive normalized gamepad and raw touch events through the normal input handler.
 	var yaw: float = keep.player.rotation.y
@@ -183,6 +199,15 @@ func _run() -> void:
 	keep.ui.command.emit("back")
 	_check(keep.page == "title" and keep.store.read().items.has("barracks_oath_token"),
 		"canceling new game preserves checkpoint")
+	var original := Store.new_run(test_seed)
+	original.layout.version = 2
+	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id != "belfry")
+	original.layout.links = original.layout.links.filter(func(link): return link.b != "belfry")
+	Store.write_json(save_path, original)
+	keep.ui.command.emit("continue")
+	_check(keep.world.rooms.size() == 12 and keep.world.rooms_by_id.watch_post.size == Vector3(7, 4, 9)
+		and keep.world.bells == null, "version two graph keeps original rooms and arena bounds")
+	keep.ui.command.emit("title")
 	Store.write_json(save_path, {"version": 1, "seed": test_seed, "checkpoint": "watch_post",
 		"items": ["barracks_oath_token"], "doors": ["barracks_gate"]})
 	keep.ui.command.emit("continue")
@@ -213,6 +238,46 @@ func _walk(frames: int) -> void:
 	await _physics(frames)
 	Input.action_release("move_forward")
 	await _physics(12)
+
+func _play_bells() -> void:
+	var roll = keep.world.bells
+	var center: Vector3 = keep.world.room_center("belfry")
+	_check(not roll.prize.available and roll.shutter.visible, "sun grille seals the Bellheart")
+	await _walk_to(center + Vector3(1.22, 0, -2.28))
+	await _aim_at(roll.shutter)
+	await _key(KEY_E)
+	_check(keep.ui.notice.text.contains("Call the fallen"), "inscription gives an alternative to reading the tablet graphics")
+	await _walk_to(center + Vector3(1.22, 0, 0))
+	await _walk_to(center)
+	var first: int = roll.order[0]
+	await _pull(first)
+	await _pull(roll.order[1] % 3 + 1)
+	_check(roll.step == 0 and not roll.prize.available, "a wrong toll clears the lamps and permits retry")
+	for i in roll.order.size():
+		await _pull(roll.order[i])
+		_check(roll.step == i + 1 and roll.lamps[i].visible, "correct toll lights tablet %d" % (i + 1))
+		if i == 1:
+			var partial: Dictionary = keep._checkpoint("hearth")
+			_check(keep.store.write(partial) == OK and keep.store.read().progress.tolls == 2,
+				"checkpoint persists a partial roll")
+	await _physics(26)
+	_check(not roll.shutter.visible and roll.prize.available and not roll.ropes[0].available,
+		"completed roll opens the shrine and retires the pulls")
+	await _walk_to(center + Vector3(1.22, 0, -2.59))
+	await _walk_to(center + Vector3(0, 0, -3.37))
+	await _aim_at(roll.prize)
+	await _key(KEY_E)
+	_check(keep.state.items.has("bellheart") and keep.state.progress.quests.has("last_roll"),
+		"physical approach to the unveiled Bellheart permits collection")
+	await _walk_to(center + Vector3(1.22, 0, -2.59))
+	await _walk_to(center + Vector3(1.22, 0, 0))
+	await _walk_to(center)
+
+func _pull(note: int) -> void:
+	var rope: Node3D = keep.world.fixtures["bell_%d" % note]
+	await _aim_at(rope)
+	_check(keep.player.target() == rope, "ray reaches bell %d" % note)
+	await _key(KEY_E)
 
 func _try_gate(id: String, from: String, to: String, should_open: bool) -> void:
 	var fixture: Node3D = keep.world.fixtures[id]

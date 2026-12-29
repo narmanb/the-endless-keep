@@ -34,6 +34,7 @@ const ROOMS := {
 	"cistern": ["watcher", "scavenger"],
 	"hoist": ["scavenger"],
 	"watch_post": ["keeper"],
+	"ward": ["guard"],
 }
 
 static func roster(room: Dictionary, progressed: bool) -> Array[String]:

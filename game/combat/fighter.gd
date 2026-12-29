@@ -136,7 +136,7 @@ func _release() -> void:
 	action = ""
 	if move == "heal":
 		flasks -= 1
-		health = minf(health + 42.0, MAX_HEALTH)
+		health = minf(health + (57.0 if arena.state.items.has("bellheart") else 42.0), MAX_HEALTH)
 		recovery = 0.22
 		arena.sound.play_effect("heal")
 		arena.report("Ember draught restored health.")

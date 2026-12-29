@@ -190,6 +190,8 @@ func _progress_page(page: String, run: Dictionary) -> void:
 				var description: String = {
 					"iron_key": "Iron Key · Opens the way to the Dry Cistern.",
 					"barracks_oath_token": "Oath Token · Opens the return shortcut and oath gateways.",
+					"sentry_pay": "Desertion order · Leave the cells barred. Take the last pay and flee.",
+					"bellheart": "Bellheart · Draughts restore 57 health instead of 42.",
 					"reliquary_seal": "Reliquary Seal · A keepsake recovered behind loose masonry.",
 				}.get(item, item)
 				_caption(description)

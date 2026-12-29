@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Templates = preload("res://game/world/barracks_layout.gd")
-const VERSION := 2
+const VERSION := 3
+const ORIGINAL_GRAPH := 2
 const CELL_SIZE := 16.0
 const DIRECTIONS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const KEY := "iron_key"
@@ -35,6 +36,7 @@ static func generate(seed: int) -> Dictionary:
 		_node("cache", -2 * side if branch == 0 else -side, -3 - branch, side if branch == 0 else 0),
 		_node("hoist", 2 * side, -3, 0),
 		_node("ward", side, -2, 0),
+		_node("belfry", 0, -4, 0),
 	]
 	var links := [
 		_link("hearth", "gatehouse", "barracks_gate"),
@@ -50,6 +52,7 @@ static func generate(seed: int) -> Dictionary:
 		_link(key_room, "cache", "hidden_cache"),
 		_link("watch_post", "ward", "return_gate"),
 		_link("ward", junction),
+		_link("crossing", "belfry"),
 	]
 	if rng.randi_range(0, 1) == 1:
 		links.append(_link("stores", key_room))
@@ -68,7 +71,7 @@ static func _link(a: String, b: String, gate := "") -> Dictionary:
 
 static func normalize(layout: Dictionary) -> void:
 	layout.version = int(layout.version)
-	if layout.version == VERSION:
+	if layout.version >= ORIGINAL_GRAPH:
 		for node: Dictionary in layout.nodes:
 			for field in ["x", "z", "turn"]:
 				node[field] = int(node[field])
@@ -96,9 +99,12 @@ static func validate(layout: Variant) -> String:
 		return "Missing layout"
 	if layout.get("version") == 1:
 		return "" if layout.size() == 1 else "Invalid legacy layout"
-	if layout.get("version") != VERSION or not layout.get("nodes") is Array or not layout.get("links") is Array:
+	if layout.get("version") != ORIGINAL_GRAPH and layout.get("version") != VERSION:
 		return "Unsupported layout"
-	if layout.nodes.size() != Templates.TEMPLATES.size() or layout.links.size() > layout.nodes.size() * 2:
+	if not layout.get("nodes") is Array or not layout.get("links") is Array:
+		return "Unsupported layout"
+	var expected := Templates.TEMPLATES.size() - int(layout.version == ORIGINAL_GRAPH)
+	if layout.nodes.size() != expected or layout.links.size() > layout.nodes.size() * 2:
 		return "Invalid graph size"
 	var nodes := {}
 	var occupied := {}
@@ -111,7 +117,7 @@ static func validate(layout: Variant) -> String:
 			return "Overlapping room or duplicate ID"
 		occupied[cell(node)] = true
 		nodes[node.id] = node
-	if nodes.size() != Templates.TEMPLATES.size() or not nodes.has(layout.get("key_room")):
+	if nodes.has("belfry") != (layout.version == VERSION) or not nodes.has(layout.get("key_room")):
 		return "Missing required room"
 	if cell(nodes.hearth) != Vector2i.ZERO or nodes.hearth.turn != 0:
 		return "Moved sanctuary"
@@ -145,6 +151,9 @@ static func validate(layout: Variant) -> String:
 		return "Invalid secret or shortcut placement"
 	if _degree(layout, "cache") != 1 or _degree(layout, "hearth") != 1:
 		return "Secret or sanctuary has an extra entrance"
+	if layout.version == VERSION:
+		if not layout.links.has(_link("crossing", "belfry")) or _degree(layout, "belfry") != 1:
+			return "Missing belfry approach"
 	var before_key := reachable(layout, [], [])
 	if not before_key.has(layout.key_room) or before_key.has("watch_post"):
 		return "Key dependency violated"

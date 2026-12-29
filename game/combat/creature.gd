@@ -19,6 +19,7 @@ var behavior := "patrol"
 var timer := 0.0
 var patrol_time := 0.0
 var stride_time := 0.0
+var pose_time := 0.0
 var last_seen := 0.0
 var hurt_flash := 0.0
 var alert: MeshInstance3D
@@ -191,24 +192,39 @@ func _strike_arc() -> float:
 	return 0.0 if type == "keeper" else 0.36
 
 func _animate(delta: float) -> void:
+	pose_time += delta
+	var breath := sin(floorf(pose_time * 12.0) * 0.22)
 	var movement := Vector2(velocity.x, velocity.z).length()
 	stride_time += delta * float(movement > 0.5)
 	var frame := floorf(stride_time * 12.0) / 12.0
 	var swing := sin(frame * 13.0) * minf(movement * 0.3, 0.8)
 	var pose := swing
 	var lean := 0.0
+	var reach := 0.0
+	var twist := 0.0
 	if behavior == "windup":
 		var amount := floorf((1.0 - timer / _windup()) * 8.0) / 8.0
-		pose = -(0.6 + amount * 1.75)
+		pose = 0.47 + amount * 1.69
+		twist = 0.46 * amount
+		reach = 0.29 * amount
 		lean = -0.13 - 0.19 * amount
 	elif behavior == "recover":
-		pose = 0.94 * timer / float(stats.recovery)
+		var remaining := floorf(timer / float(stats.recovery) * 12.0) / 12.0
+		pose = 1.07 * remaining
+		twist = -0.42 * remaining
+		reach = 0.93 * remaining
 		lean = 0.27 * timer / float(stats.recovery)
 	elif behavior == "stagger" or hurt_flash > 0.0:
 		lean = -0.31
 	model.legs[0].rotation.x = swing
 	model.legs[1].rotation.x = -swing
-	model.arms[0].rotation.x = swing * 0.68 if behavior != "windup" else pose * 0.7
+	model.arms[0].rotation.x = swing * 0.68 if behavior != "windup" else pose * 0.24
+	model.arms[1].rotation.z = 0.21 + absf(twist) * 0.8
+	if model.weapon:
+		model.weapon.rotation.x = -PI / 2 - reach
+	model.head.rotation.y = -twist * 0.66
+	model.head.rotation.x = -lean * 0.48 + breath * 0.036
+	model.torso.rotation.y = twist
 	model.arms[1].rotation.x = pose
 	model.torso.rotation.x = lean
-	model.torso.position.y = model.height + absf(swing) * 0.07
+	model.torso.position.y = model.height + absf(swing) * 0.07 + breath * 0.017

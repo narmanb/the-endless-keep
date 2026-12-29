@@ -9,7 +9,15 @@ const VIEWS := {
 	"gatehouse": ["gatehouse", 3.3, 0.08],
 	"armory": ["armory", 4.0, 0.0],
 	"cistern": ["cistern", 5.05, 0.40],
-	"watch": ["watch_post", 3.0, 0.0],
+	"watch": ["watch_post", 5.2, 0.21],
+	"belfry": ["belfry", 5.36, 0.24],
+	"gallery": ["gallery", 4.05, 0.21],
+	"crossing": ["crossing", 3.92, 0.27],
+	"cells": ["cells", 4.3, 0.01],
+	"stores": ["stores", 3.7, 0.07],
+	"cache": ["cache", 2.86, 0.08],
+	"ward": ["ward", 3.05, 0.06],
+	"hoist": ["hoist", 3.72, 0.27],
 }
 
 func _initialize() -> void:

@@ -87,7 +87,7 @@ static func valid(data: Variant) -> bool:
 			if (key == "health" and value == 0.0) or (key != "health" and value != floorf(value)):
 				return false
 	var known := ["hearth", "gatehouse", "armory", "cells", "cistern", "watch_post"]
-	if data.layout.version == Expedition.VERSION:
+	if data.layout.version >= Expedition.ORIGINAL_GRAPH:
 		known = Expedition.by_id(data.layout).keys()
 		var walked := Expedition.reachable(data.layout, [], data.doors, "hearth", [], false)
 		if not walked.has(data.checkpoint):

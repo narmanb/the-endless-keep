@@ -26,6 +26,7 @@ var tracked: Creature
 func _ready() -> void:
 	sound = Foley.new()
 	add_child(sound)
+	sound.start_air(int(state.seed))
 	fighter = Fighter.new()
 	fighter.arena = self
 	fighter.explorer = explorer
@@ -76,6 +77,7 @@ func _drop(id: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	room_id = world.room_at(explorer.global_position)
+	sound.atmosphere(delta, room_id, world.room_center(room_id) if not room_id.is_empty() else Vector3.ZERO)
 	check_timer -= delta
 	if check_timer > 0.0 or room_id.is_empty():
 		return
@@ -96,6 +98,8 @@ func _physics_process(delta: float) -> void:
 func _spawn_room(room_key: String) -> void:
 	var room: Dictionary = world.rooms_by_id[room_key]
 	var progressed: bool = state.items.has("barracks_oath_token")
+	if room_key == "ward" and not state.items.has("sentry_pay"):
+		return
 	var roster := Encounters.roster(room, progressed)
 	for index in roster.size():
 		var type: String = roster[index]

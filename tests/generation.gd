@@ -37,7 +37,7 @@ func _initialize() -> void:
 			return
 		# A key cannot be an incidental kill or drop. Its placement must
 		# survive leaving the layout untouched across a checkpoint.
-		if not before.has("crossing"):
+		if not before.has("crossing") or not before.has("belfry"):
 			_fail(seed, "Key approach missing")
 			return
 	if signatures.size() < 8:
@@ -64,7 +64,17 @@ func _initialize() -> void:
 	if Expedition.validate(bad).is_empty():
 		_fail(0, "Key behind its own lock accepted")
 		return
+	bad = Expedition.generate(1)
+	bad.links = bad.links.filter(func(link): return link.b != "belfry")
+	if Expedition.validate(bad).is_empty():
+		_fail(1, "Disconnected belfry accepted")
+		return
 	var save := Store.new_run(0)
+	save.progress.tolls = 4
+	if Store.valid(save):
+		_fail(0, "Impossible partial puzzle accepted")
+		return
+	save.progress.erase("tolls")
 	save.checkpoint = "watch_post"
 	if Store.valid(save):
 		_fail(0, "Unreachable saved checkpoint accepted")

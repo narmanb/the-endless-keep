@@ -18,6 +18,7 @@ const TEMPLATES := [
 	{"id": "hoist", "name": "Counterweight Hall", "size": Vector3(8, 6.5, 8), "tone": "slate", "dress": "hoist"},
 	{"id": "crossing", "name": "The Four Arches", "size": Vector3(9, 5.6, 8), "tone": "bronze", "dress": "crossing"},
 	{"id": "ward", "name": "Sentry Ward", "size": Vector3(7, 4, 7), "tone": "ash", "dress": "ward"},
+	{"id": "belfry", "name": "Belfry of the Last Roll", "size": Vector3(11, 8, 12), "tone": "slate", "dress": "bells"},
 ]
 
 const DETAILS := {
@@ -32,6 +33,7 @@ const DETAILS := {
 	"cache": {"tags": ["optional", "secret"], "difficulty": 0, "landmark": "Reliquary"},
 	"hoist": {"tags": ["required"], "difficulty": 2, "landmark": "Hanging weights"},
 	"crossing": {"tags": ["required", "junction"], "difficulty": 1, "landmark": "Four arches"},
+	"belfry": {"tags": ["optional", "puzzle"], "difficulty": 0, "landmark": "Three bronze bells"},
 	"ward": {"tags": ["optional", "shortcut"], "difficulty": 1, "landmark": "Sentry bench"},
 }
 
@@ -54,7 +56,7 @@ static func resolve(seed: int) -> Array[Dictionary]:
 # are reserved in the templates that support transverse traffic.
 static func accepts_socket(id: String, index: int) -> bool:
 	match id:
-		"hearth", "cache":
+		"hearth", "cache", "belfry":
 			return index == 0 if id == "hearth" else index == 2
 		"cistern":
 			return index in [0, 2]
@@ -72,8 +74,10 @@ static func template(id: String) -> Dictionary:
 			return entry
 	return {}
 
-static func room_at_origin(id: String, side: int) -> Dictionary:
+static func room_at_origin(id: String, side: int, expanded := false) -> Dictionary:
 	var room := _room(id)
+	if expanded and id == "watch_post":
+		room.size = Vector3(11, 8.5, 12)
 	# Keep the sanctuary's existing origin and exact spawn.
 	room.center_z = -2.5 if id == "hearth" else 0.0
 	room.entry_z = room.center_z + room.size.z * 0.5

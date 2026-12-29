@@ -279,6 +279,24 @@ func _run() -> void:
 	_check(keep.state.layout == layout and keep.state.progress.equipped == "longblade"
 		and keep.state.progress.abilities.has("kindled_bolt") and keep.state.progress.chest.has("hearthblade"),
 		"reload preserves graph, equipment, learned ability and storage")
+	# The optional Ward encounter only wakes when its stolen pay is disturbed.
+	_place(keep.world.room_center("ward"))
+	await _ticks(22)
+	_check(not keep.combat.placed.has("ward/guard"), "Sentry Ward is initially safe to cross")
+	await _use("sentry_pay")
+	await _ticks(22)
+	_check(keep.combat.placed.has("ward/guard"), "disturbing the cache wakes a guard")
+	_place(keep.world.room_center("belfry"))
+	var bells = keep.world.bells
+	for note: int in bells.order:
+		bells.ropes[note - 1].interact()
+	await _ticks(27)
+	await _use("bellheart")
+	fighter = keep.combat.fighter
+	fighter.health = 20.0
+	await _key(KEY_H)
+	await _ticks(39)
+	_check(fighter.health == 77.0 and fighter.flasks == 1, "Bellheart restores 57 health per draught")
 	var prior: Dictionary = keep.store.read()
 	prior.version = 2
 	prior.erase("progress")

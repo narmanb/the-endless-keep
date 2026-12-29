@@ -69,3 +69,20 @@ godot --path . --fixed-fps 60 --resolution 1152x648 --script res://tests/gallery
 ```
 
 The script uses an isolated save under `user://gallery/`, logs its absolute path, checks both internal heights and the HUD target, opens the gate and writes world and HUD PNGs. The gallery uses the actual player camera. Compare movement in play by walking from the shrine to the gate, then down the center aisle and through the cistern. Tilt up toward the hanging wheel on entry.
+
+## Forgotten Barracks in play
+
+Seed 180013, Compatibility renderer, player camera. The gallery disables enemies to isolate the room silhouettes. The [Warden windup](captures/warden.png) comes from the separate combat test with simulated touch controls.
+
+| Space | 180p | 360p |
+| --- | --- | --- |
+| Shield Gallery | ![Split shields at 180p](captures/gallery180.png) | ![Split shields at 360p](captures/gallery360.png) |
+| Four Arches | ![Hanging sun at 180p](captures/crossing180.png) | ![Hanging sun at 360p](captures/crossing360.png) |
+| Belfry of the Last Roll | ![Tally beam at 180p](captures/belfry180.png) | ![Tally beam at 360p](captures/belfry360.png) |
+| Watch Post | ![Watch Post arena at 180p](captures/watch180.png) | ![Watch Post arena at 360p](captures/watch360.png) |
+
+The gatehouse flame rests on its middle pier. The gallery repeats the split shields above the path, then breaks that pattern with a single clawed shield in the Ward. The Four Arches surround a broken sun picked out twice, in the paving and overhead. Keep the aisle clear beneath it.
+
+The belfry uses a cold upper pool and three warm points. Count the strokes on the beam from the threshold at 180p. The matching pulls sit at 1.46 m. A blue line lights under each answered tablet. The bronze mouths have different diameters and pitches. The grille inscription repeats the marks in HUD text for players who cannot read the relief or hear the bells.
+
+At the Watch Post, a broad floor ring frames the fight. Hold the bright lancet window above the Warden's shoulders so the ember edge of his sword reads against a darker field. Haze uses (0.33, 0.14, 0.20) here and (0.13, 0.24, 0.36) in the belfry. Both rooms use four local light slots. The creature shader applies cool shade and warm highlights to the existing brush texture. Rigid pieces share one mesh per pivot. The windup raises the sword and turns the shoulders before the damage check.

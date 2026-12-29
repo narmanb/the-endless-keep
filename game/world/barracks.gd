@@ -9,6 +9,8 @@ const Kit = preload("res://game/art/keep_kit.gd")
 const Paint = preload("res://game/art/pigments.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 const Models = preload("res://game/art/combat_models.gd")
+const Dressing = preload("res://game/art/barracks_kit.gd")
+const Belfry = preload("res://game/world/belfry.gd")
 const SKY = preload("res://game/art/twilight.gdshader")
 const ITEM_ID := "barracks_oath_token"
 
@@ -23,6 +25,7 @@ var inventory: Array
 var legacy: bool
 var guard_objective := false
 var slain: Array
+var bells: Belfry
 
 func build(state: Dictionary) -> void:
 	plan = state.layout
@@ -58,12 +61,25 @@ func build(state: Dictionary) -> void:
 				_quarters(kit, room)
 			_:
 				_side_room(kit, room)
+		if room.id == "belfry":
+			bells = Belfry.new()
+			bells.furnish(kit, state)
+		else:
+			Dressing.furnish(kit, room, not legacy and plan.version == Expedition.VERSION)
 		kit.bake_lights()
 		kit.finish(group)
-		if room.id == "hearth":
+		if room.id == "belfry":
+			bells.install(self, kit, state)
+		elif room.id == "hearth":
 			_hearth_fixtures(kit, room, state)
 		elif room.id == "watch_post":
 			_watch_fixtures(kit, room, state)
+		if room.id == "ward":
+			Dressing.shield(kit, Vector3.ZERO, 0.55, true)
+			var cache := _fixture(kit, "sentry_pay", "item", "Search behind the scarred shield",
+				Vector3(2.31, 1.62, room.exit_z + 0.26), Vector3(1.08, 1.28, 0.25))
+			if state.items.has("sentry_pay"):
+				cache.consume()
 		if room.id == ("armory" if legacy else "stores") and not state.progress.rescued.has("iven"):
 			_person(kit, "rescue", "rescue", "Free the trapped scribe", Vector3(-2.22, 0, room.center_z - 2.35))
 		if not legacy:
@@ -96,7 +112,8 @@ func _prepare_rooms(seed: int) -> void:
 	for node: Dictionary in plan.nodes:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed ^ node.id.hash()
-		var room := Layout.room_at_origin(node.id, -1 if rng.randi_range(0, 1) == 0 else 1)
+		var side := -1 if rng.randi_range(0, 1) == 0 else 1
+		var room := Layout.room_at_origin(node.id, side, plan.version == Expedition.VERSION)
 		room.sockets = []
 		if node.id == plan.key_room:
 			room.tags.append("key")
@@ -218,6 +235,10 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 	}[gate]
 	if gate == "hidden_cache":
 		kit.box(Vector3.ZERO, Vector3(2.38, 2.67, 0.26), Paint.ASHLAR)
+		for index in 6:
+			var chip := Vector3(-0.7 + index * 0.1, -0.6 + index * 0.19, 0.14)
+			kit.box(chip, Vector3(0.045, 0.24, 0.025), Paint.IRON, Color.WHITE, -0.54 + 0.36 * (index % 2))
+		kit.box(Vector3(-0.22, 0.34, 0.15), Vector3(0.1, 0.1, 0.02), Paint.BRASS, Kit.GOLD, PI / 4, 0.7)
 	else:
 		kit.gate()
 	var fixture := _fixture(kit, gate, "door", label,
@@ -288,7 +309,7 @@ func _gatehouse(kit: Kit, room: Dictionary) -> void:
 			kit.box(Vector3(s * 1.4, 0.013, rib), Vector3(0.19, 0.03, 2.65), Paint.ROCK)
 		kit.arch(Vector3(0, 2.11, rib), 1.68, 0.51, 0.63, 0.79)
 	kit.sconce(Vector3(-1.66, 1.54, z + 2.65), Vector3.RIGHT, 3.8)
-	kit.sconce(Vector3(1.66, 1.51, z), Vector3.LEFT, 4.8)
+	kit.sconce(Vector3(1.66, 1.51, z + (1.2 if room.sockets.has(1) or room.sockets.has(3) else 0.0)), Vector3.LEFT, 4.8)
 	kit.light(Vector3(0, 2.6, z - 3.8), -4.6)
 	kit.chain(Vector3(-0.89, 3.7, z - 2.38), 1.35)
 	kit.chain(Vector3(-1.27, 3.7, z - 2.38), 1.99)
@@ -374,6 +395,9 @@ func _quarters(kit: Kit, room: Dictionary) -> void:
 			kit.pier(Vector3(-2.85, 0, z - 2.35 * side), 0.8, 1.52, true)
 			kit.rubble(Vector3(-2.61, 0, z), Vector2(1.02, 3.4), 58)
 		"watch":
+			if room.size.y > 5:
+				kit.pier(Vector3(0, 0, z - 1.45), 0.62, 1.0)
+				return
 			kit.bench(Vector3(-2.45, 0, z - 2.5), 2.6)
 			kit.coffer(Vector3(2.48, 0, z - 2.42), 1.1)
 			kit.solid(Vector3(2.48, 0.45, z - 2.42), Vector3(1.32, 0.91, 0.94))
@@ -533,7 +557,7 @@ func _side_room(kit: Kit, room: Dictionary) -> void:
 			for end in [-1, 1]:
 				kit.arch(Vector3(0, 3.35, z + end * 2.34), 2.62, 0.43, 0.47, 0.55)
 		"ward":
-			kit.sconce(Vector3(3.33, 1.66, z - 2.3), Vector3.LEFT, 6.1)
+			kit.sconce(Vector3(-3.33, 1.66, z + 2.3), Vector3.RIGHT, 6.1)
 			kit.bench(Vector3(2.73, 0, z - 2.21), 1.54)
 			kit.banner(Vector3(-2.38, 3.67, room.exit_z + 0.19), 1.03, 2.6)
 

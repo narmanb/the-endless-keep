@@ -23,6 +23,8 @@ static func fresh() -> Dictionary:
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary:
 		return false
+	if not _whole(data.get("tolls", 0), 0, 3):
+		return false
 	for field in ["marks", "bank", "musters"]:
 		if not _whole(data.get(field), 0, 1000000000):
 			return false

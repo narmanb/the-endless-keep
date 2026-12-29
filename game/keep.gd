@@ -178,6 +178,10 @@ func _back() -> void:
 
 func _world_interaction(kind: String, id: String) -> void:
 	match kind:
+		"bell":
+			_notice(world.bells.ring(id, state), 5.0)
+		"inscription":
+			_notice(world.bells.inscription(), 9.0)
 		"door":
 			state.doors.append(id)
 			_notice({
@@ -210,12 +214,16 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(Journal.DIALOGUE.rescue, 7.0)
 		"item":
 			state.items.append(id)
+			if id == "sentry_pay":
+				state.progress.marks += 12
 			if id == "barracks_oath_token":
 				state.progress.quests.append("barracks_oath")
 				state.progress.unlocks.append("watch_gateway")
 			_notice({
 				"barracks_oath_token": "Oath Token recovered. Find the shortcut or return through the Cistern.",
 				"iron_key": "Iron Key recovered. It opens the gate to the Dry Cistern.",
+				"sentry_pay": "Twelve marks wrapped in a desertion order. The Ward stirs.",
+				"bellheart": "Bellheart recovered. Each draught now heals 15 more health.",
 				"reliquary_seal": "You recovered the seal from the hidden reliquary.",
 			}.get(id, "Item recovered."), 5.0)
 		"checkpoint":

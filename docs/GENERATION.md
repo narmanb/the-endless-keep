@@ -1,6 +1,6 @@
 # Forgotten Barracks generation
 
-New expeditions use a versioned graph of twelve authored rooms. The sanctuary stays at the original coordinates. The seed mirrors the route, assigns the Empty Armory and Collapsed Cells to the junction and key branch, places the concealed reliquary, and selects whether the Stores have a second route to the key chamber. The layout includes the nodes, their quarter turns, links and the key location.
+New expeditions use a versioned graph of twelve authored Barracks rooms and Last Hearth. The sanctuary stays at the original coordinates. The seed mirrors the route, assigns the Empty Armory and Collapsed Cells to the junction and key branch, places the concealed reliquary, and selects whether the Stores have a second route to the key chamber. The layout includes the nodes, their quarter turns, links and the key location.
 
 - Raise the first gate from Last Hearth. From the Gatehouse, the main passage and the Shield Gallery loop both reach the junction.
 - Find the Iron Key in the chamber beside the Four Arches. Use it on the gate to the Dry Cistern, then continue through the Counterweight Hall to the Watch Post.
@@ -9,11 +9,15 @@ New expeditions use a versioned graph of twelve authored rooms. The sanctuary st
 
 ![Automap at the Four Arches showing a locked gate and several unexplored rooms](captures/automap.png)
 
+## The last roll
+
+A new expedition connects the Four Arches to the belfry. Pull four chains in the order on the timber beam. Each success lights a line beneath the next tablet. An error resets just this sequence. Read the sun grille behind the pulls for a text clue. Completing the roll opens the alcove permanently. Collect the Bellheart to raise each draught from 42 to 57 health. In the Sentry Ward a scratched shield hides a desertion order with twelve loose marks. Taking it wakes an Ash Guard. Neither detour is required for the Oath Token or the trip home.
+
 ## Constraints
 
 Template bounds fit inside 16 m spacing. Centered sockets connect across one cardinal axis at floor height. The builder fills the gap with a collision-backed passage. Room-local shader lighting, fixtures and entry points rotate with the room. The graph validator rejects overlapping placements, incompatible or reused sockets, duplicate IDs, cyclic key dependencies and inaccessible rooms. It verifies that the objective can be reached with the key, the original route permits return, and the shortcut takes fewer connections. The authored six-room route is the fallback.
 
-Checkpoint v2 stores the chosen graph, collected items, opened gates and visited room IDs. Discovery persists when the player uses a checkpoint. Load rejects a checkpoint whose saved gate states make its respawn unreachable. Version one checkpoints continue on the original route and retain both original spawn positions. The first successful checkpoint write upgrades the format. Keep layout version 2 template dimensions and fixture locations compatible, or add a migration when they change.
+Since checkpoint v2 the game stores the chosen graph, collected items, opened gates and visited room IDs. Discovery persists when the player uses a checkpoint. Load rejects a checkpoint whose saved gate states make its respawn unreachable. Version one checkpoints continue on the original route and retain both original spawn positions. The first successful checkpoint write upgrades the format. Checkpoint v3 keeps the two older layout formats intact. Layout v2 uses the original eleven Barracks rooms and 7 × 9 m Watch Post. Layout v3 adds the belfry and 11 × 12 m Watch Post with the same local shrine, spawn and token coordinates. Optional journal field `tolls` records zero to three successful pulls. Quest `last_roll` opens the grille even if a player saved before claiming the Bellheart. Inventory entries `bellheart` and `sentry_pay` prevent duplicate rewards.
 
 ## Checks
 

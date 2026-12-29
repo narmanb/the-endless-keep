@@ -86,3 +86,18 @@ The gatehouse flame rests on its middle pier. The gallery repeats the split shie
 The belfry uses a cold upper pool and three warm points. Count the strokes on the beam from the threshold at 180p. The matching pulls sit at 1.46 m. A blue line lights under each answered tablet. The bronze mouths have different diameters and pitches. The grille inscription repeats the marks in HUD text for players who cannot read the relief or hear the bells.
 
 At the Watch Post, a broad floor ring frames the fight. Hold the bright lancet window above the Warden's shoulders so the ember edge of his sword reads against a darker field. Haze uses (0.33, 0.14, 0.20) here and (0.13, 0.24, 0.36) in the belfry. Both rooms use four local light slots. The creature shader applies cool shade and warm highlights to the existing brush texture. Rigid pieces share one mesh per pivot. The windup raises the sword and turns the shoulders before the damage check.
+
+## Optional regions in layout 4
+
+These are playable three-room prototypes connected to Counterweight Hall. The gallery uses the same 180p camera and seed as the Barracks. The two creatures are captured in their windup with seed 314159 using the combat scene.
+
+| Drowned Cathedral | Infinite Archive |
+| --- | --- |
+| ![Flooded font and dry side aisle](captures/font180.png) | ![Bindery and ledger](captures/bindery180.png) |
+| ![Nave with submerged pews](captures/nave180.png) | ![Index with three inlaid spokes](captures/index180.png) |
+| ![Tide rose at the apse](captures/apse180.png) | ![Stacks and loose pages](captures/stacks180.png) |
+| ![Blind Chorister in the Flooded Nave](captures/chorister.png) | ![Censor in the Redacted Stacks](captures/censor.png) |
+
+**Drowned Cathedral.** Floodwater covers the floor to 0.145 m. The shader quantizes surface ripples to 17 by 33 samples per meter at eight steps per second. A broken light column leads toward each high window. The water is opaque and the reflection is painted. The room uses a cold haze of (0.08, 0.29, 0.34). Keep the tops of pews and the Chorister’s blindfold above the bright waterline. [Nave at 360p](captures/nave360.png).
+
+**Infinite Archive.** Wood and alternating rows of book spines climb to the upper galleries. Inlaid brass borders lead down the carpet to the reader’s plinths. The shelves are 0.67 m apart. Plum haze (0.34, 0.15, 0.28) softens the high stacks. The three colors of the Index also have text labels. The selected spoke rises to the top. [Index at 360p](captures/index360.png).

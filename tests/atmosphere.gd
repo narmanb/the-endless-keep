@@ -13,7 +13,7 @@ func _run() -> void:
 	if wind.loop_end != pcm.size() / 2 or wind.loop_mode != AudioStreamWAV.LOOP_FORWARD or pcm.decode_s16(0) != 0 or pcm.decode_s16(pcm.size() - 2) != 0:
 		_fail("wind loop has an invalid seam")
 		return
-	for id in ["draft", "drip", "timber", "chain", "coal", "bell_1", "bell_2", "bell_3"]:
+	for id in ["draft", "splash", "drip", "timber", "chain", "coal", "bell_1", "bell_2", "bell_3"]:
 		var audio := wind if id == "draft" else Foley._effect(id)
 		var buffer := audio.data
 		var peak := 0

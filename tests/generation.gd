@@ -35,6 +35,9 @@ func _initialize() -> void:
 		if before.has("watch_post") or not before.has(layout.key_room) or not entered.has("watch_post") or not back.has("hearth"):
 			_fail(seed, "Objective or return route violates the lock order")
 			return
+		if entered.has("font") or not back.has("apse") or not back.has("stacks"):
+			_fail(seed, "Optional regions bypassed their oath requirement or became unreachable")
+			return
 		# A key cannot be an incidental kill or drop. Its placement must
 		# survive leaving the layout untouched across a checkpoint.
 		if not before.has("crossing") or not before.has("belfry"):

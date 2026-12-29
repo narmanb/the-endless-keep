@@ -65,6 +65,8 @@ func damage(amount: float, interrupt: bool) -> void:
 	if behavior == "dead":
 		return
 	var modifier: float = stats.armor if behavior != "recover" and behavior != "stagger" else 1.0
+	if type == "censor" and arena.state.items.has("index_seal"):
+		modifier = 1.0
 	health = maxf(0.0, health - amount * modifier)
 	hurt_flash = 0.14
 	if health <= 0.0:
@@ -89,6 +91,8 @@ func stagger(duration: float) -> void:
 func hears(point_of_noise: Vector3, reach: float) -> void:
 	if behavior in ["patrol", "retreat", "investigate"] and point().distance_to(point_of_noise) < minf(reach, stats.hearing):
 		behavior = "investigate"
+		if type == "chorister":
+			arena.report("The Chorister heard you. Guard to wade quietly.")
 		target_point = point_of_noise
 		timer = 2.1
 
@@ -113,6 +117,12 @@ func _physics_process(delta: float) -> void:
 		explorer.head.global_position, self, explorer)
 	var near := distance < 2.5
 	var sees := clear and (near or -global_basis.z.dot(heading) >= 0.24 or behavior == "pursue" or type == "keeper")
+	if type == "chorister":
+		# Sound draws it to the last splash. It only tracks by touch at close range.
+		sees = clear and distance <= 1.84
+		if behavior == "pursue" and not sees:
+			behavior = "investigate"
+			timer = 1.45
 	if sees:
 		last_seen = 1.35
 		target_point = explorer.global_position

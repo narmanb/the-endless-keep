@@ -2,6 +2,16 @@ extends RefCounted
 
 const KEEPER_ID := "watch_post/keeper"
 const TYPES := {
+	"chorister": {
+		"name": "Blind Chorister", "health": 98, "damage": 27, "speed": 2.48, "reach": 2.11,
+		"windup": 0.68, "recovery": 1.04, "hearing": 16.0, "vision": 14.0, "size": 1.14,
+		"armor": 0.9, "cost": 3,
+	},
+	"censor": {
+		"name": "The Censor", "health": 126, "damage": 32, "speed": 1.63, "reach": 2.68,
+		"windup": 0.83, "recovery": 1.12, "hearing": 9.0, "vision": 12.0, "size": 1.21,
+		"armor": 0.41, "cost": 3,
+	},
 	"guard": {
 		"name": "Ash Guard", "health": 78, "damage": 24, "speed": 1.42, "reach": 2.04,
 		"windup": 0.82, "recovery": 0.97, "hearing": 6.5, "vision": 8.0, "size": 1.0,
@@ -25,6 +35,8 @@ const TYPES := {
 }
 
 const ROOMS := {
+	"nave": ["chorister"],
+	"stacks": ["censor"],
 	"gatehouse": ["guard"],
 	"armory": ["guard"],
 	"cells": ["scavenger"],

@@ -56,7 +56,7 @@ static func price(record: Dictionary, item: String) -> int:
 
 static func reward(seed: int, actor: String) -> int:
 	var type := actor.get_slice("/", 1)
-	var base: int = {"guard": 9, "scavenger": 6, "watcher": 12, "keeper": 30}.get(type, 0)
+	var base: int = {"guard": 9, "scavenger": 6, "watcher": 12, "keeper": 30, "censor": 19, "chorister": 17}.get(type, 0)
 	return base + posmod(seed ^ actor.hash(), 4) if base > 0 else 0
 
 # Callers apply mutations to a copy and publish the copy after saving.

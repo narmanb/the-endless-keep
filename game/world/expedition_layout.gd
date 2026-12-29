@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Templates = preload("res://game/world/barracks_layout.gd")
-const VERSION := 3
+const VERSION := 4
+const BELFRY := 3
 const ORIGINAL_GRAPH := 2
 const CELL_SIZE := 16.0
 const DIRECTIONS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -11,6 +12,7 @@ const GATES := {
 	"barracks_gate": "",
 	"iron_gate": KEY,
 	"return_gate": OBJECTIVE,
+	"tide_gate": OBJECTIVE,
 	"hidden_cache": "",
 }
 
@@ -37,6 +39,12 @@ static func generate(seed: int) -> Dictionary:
 		_node("hoist", 2 * side, -3, 0),
 		_node("ward", side, -2, 0),
 		_node("belfry", 0, -4, 0),
+		_node("font", 2 * side, -4, 0),
+		_node("nave", 2 * side, -5, 0),
+		_node("apse", 2 * side, -6, 0),
+		_node("bindery", 3 * side, -4, -side),
+		_node("index", 4 * side, -4, -side),
+		_node("stacks", 5 * side, -4, -side),
 	]
 	var links := [
 		_link("hearth", "gatehouse", "barracks_gate"),
@@ -54,6 +62,7 @@ static func generate(seed: int) -> Dictionary:
 		_link("ward", junction),
 		_link("crossing", "belfry"),
 	]
+	links.append_array(_wings())
 	if rng.randi_range(0, 1) == 1:
 		links.append(_link("stores", key_room))
 	var layout := {"version": VERSION, "nodes": nodes, "links": links, "key_room": key_room}
@@ -62,6 +71,10 @@ static func generate(seed: int) -> Dictionary:
 	# Keep a canonical authored route available if a generator revision fails.
 	push_warning("Expedition seed %d failed validation. Using the original Barracks." % seed)
 	return {"version": 1}
+
+static func _wings() -> Array:
+	return [_link("hoist", "font", "tide_gate"), _link("font", "nave"), _link("nave", "apse"),
+		_link("font", "bindery"), _link("bindery", "index"), _link("index", "stacks")]
 
 static func _node(id: String, x: int, z: int, turn: int) -> Dictionary:
 	return {"id": id, "x": x, "z": z, "turn": turn}
@@ -99,11 +112,15 @@ static func validate(layout: Variant) -> String:
 		return "Missing layout"
 	if layout.get("version") == 1:
 		return "" if layout.size() == 1 else "Invalid legacy layout"
-	if layout.get("version") != ORIGINAL_GRAPH and layout.get("version") != VERSION:
+	if not _integer(layout.get("version"), ORIGINAL_GRAPH, VERSION):
 		return "Unsupported layout"
 	if not layout.get("nodes") is Array or not layout.get("links") is Array:
 		return "Unsupported layout"
-	var expected := Templates.TEMPLATES.size() - int(layout.version == ORIGINAL_GRAPH)
+	var expected := Templates.TEMPLATES.size()
+	if layout.version < VERSION:
+		expected -= Templates.CHOIR.size() + Templates.ARCHIVE.size()
+	if layout.version < BELFRY:
+		expected -= 1
 	if layout.nodes.size() != expected or layout.links.size() > layout.nodes.size() * 2:
 		return "Invalid graph size"
 	var nodes := {}
@@ -117,7 +134,10 @@ static func validate(layout: Variant) -> String:
 			return "Overlapping room or duplicate ID"
 		occupied[cell(node)] = true
 		nodes[node.id] = node
-	if nodes.has("belfry") != (layout.version == VERSION) or not nodes.has(layout.get("key_room")):
+	for id in Templates.CHOIR + Templates.ARCHIVE:
+		if nodes.has(id) != (layout.version == VERSION):
+			return "Wrong regional templates"
+	if nodes.has("belfry") != (layout.version >= BELFRY) or not nodes.has(layout.get("key_room")):
 		return "Missing required room"
 	if cell(nodes.hearth) != Vector2i.ZERO or nodes.hearth.turn != 0:
 		return "Moved sanctuary"
@@ -145,13 +165,28 @@ static func validate(layout: Variant) -> String:
 			if not GATES.has(link.gate) or gates.has(link.gate):
 				return "Invalid gate assignment"
 			gates[link.gate] = link
-	if gates.size() != GATES.size() or gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
+	if gates.has("tide_gate") != (layout.version == VERSION):
+		return "Invalid cathedral gate"
+	if gates.size() != GATES.size() - int(layout.version < VERSION) or gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
 		return "Missing expedition gate"
 	if gates.hidden_cache.b != "cache" or gates.return_gate.a != "watch_post":
 		return "Invalid secret or shortcut placement"
 	if _degree(layout, "cache") != 1 or _degree(layout, "hearth") != 1:
 		return "Secret or sanctuary has an extra entrance"
 	if layout.version == VERSION:
+		for link: Dictionary in _wings():
+			if not layout.links.has(link):
+				return "Missing regional route"
+		for id in Templates.CHOIR + Templates.ARCHIVE:
+			var degree := 3 if id == "font" else (1 if id in ["apse", "stacks"] else 2)
+			if _degree(layout, id) != degree:
+				return "Unplanned regional exit"
+			var node: Dictionary = nodes[id]
+			var incoming: Dictionary = nodes[{"font": "hoist", "nave": "font", "apse": "nave",
+				"bindery": "font", "index": "bindery", "stacks": "index"}[id]]
+			if socket(node, direction(node, incoming)) != 2:
+				return "Invalid regional approach"
+	if layout.version >= BELFRY:
 		if not layout.links.has(_link("crossing", "belfry")) or _degree(layout, "belfry") != 1:
 			return "Missing belfry approach"
 	var before_key := reachable(layout, [], [])

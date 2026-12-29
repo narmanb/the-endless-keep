@@ -35,6 +35,7 @@ var setting_buttons := {}
 var default_focus: Button
 var menu_error: Label
 var automap: Map
+var map_heading: Label
 var map_location: Label
 
 func _ready() -> void:
@@ -135,7 +136,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_caption("Raise your guard just before impact for a perfect guard.")
 			_button("Back", "back")
 		"map":
-			_heading("Forgotten Barracks", 35)
+			map_heading = _heading("Expedition map", 35)
 			map_location = Label.new()
 			menu_box.add_child(map_location)
 			automap = Map.new()
@@ -191,6 +192,9 @@ func _progress_page(page: String, run: Dictionary) -> void:
 					"iron_key": "Iron Key · Opens the way to the Dry Cistern.",
 					"barracks_oath_token": "Oath Token · Opens the return shortcut and oath gateways.",
 					"sentry_pay": "Desertion order · Leave the cells barred. Take the last pay and flee.",
+					"index_seal": "Index seal · Unbinds the last page and weakens the Censor.",
+					"last_page": "Last page · The names of those left in the cells.",
+					"tide_pearl": "Tide pearl · The choir fell silent when the water rose.",
 					"bellheart": "Bellheart · Draughts restore 57 health instead of 42.",
 					"reliquary_seal": "Reliquary Seal · A keepsake recovered behind loose masonry.",
 				}.get(item, item)
@@ -449,7 +453,7 @@ func _hud_text(anchor: int, alignment: int) -> Label:
 	label.set_anchors_and_offsets_preset(anchor)
 	return label
 
-func _heading(text: String, base_size: int) -> void:
+func _heading(text: String, base_size: int) -> Label:
 	var label := Label.new()
 	var serif := SystemFont.new()
 	serif.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
@@ -459,6 +463,7 @@ func _heading(text: String, base_size: int) -> void:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu_box.add_child(label)
+	return label
 
 func _caption(text: String) -> void:
 	var label := Label.new()

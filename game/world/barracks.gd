@@ -10,6 +10,7 @@ const Paint = preload("res://game/art/pigments.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 const Models = preload("res://game/art/combat_models.gd")
 const Dressing = preload("res://game/art/barracks_kit.gd")
+const Wings = preload("res://game/world/wings.gd")
 const Belfry = preload("res://game/world/belfry.gd")
 const SKY = preload("res://game/art/twilight.gdshader")
 const ITEM_ID := "barracks_oath_token"
@@ -51,6 +52,8 @@ func build(state: Dictionary) -> void:
 		var kit := Kit.new(group, room, int(state.seed) ^ room.id.hash())
 		_shell(kit, room, room.sockets)
 		match room.dress:
+			"tidal", "shelves":
+				Wings.furnish(kit, room)
 			"courtyard":
 				_courtyard(kit, room)
 			"piers":
@@ -65,7 +68,7 @@ func build(state: Dictionary) -> void:
 			bells = Belfry.new()
 			bells.furnish(kit, state)
 		else:
-			Dressing.furnish(kit, room, not legacy and plan.version == Expedition.VERSION)
+			Dressing.furnish(kit, room, not legacy and plan.version >= Expedition.BELFRY)
 		kit.bake_lights()
 		kit.finish(group)
 		if room.id == "belfry":
@@ -74,6 +77,8 @@ func build(state: Dictionary) -> void:
 			_hearth_fixtures(kit, room, state)
 		elif room.id == "watch_post":
 			_watch_fixtures(kit, room, state)
+		if room.dress in ["tidal", "shelves"]:
+			Wings.install(self, kit, room, state)
 		if room.id == "ward":
 			Dressing.shield(kit, Vector3.ZERO, 0.55, true)
 			var cache := _fixture(kit, "sentry_pay", "item", "Search behind the scarred shield",
@@ -113,7 +118,7 @@ func _prepare_rooms(seed: int) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed ^ node.id.hash()
 		var side := -1 if rng.randi_range(0, 1) == 0 else 1
-		var room := Layout.room_at_origin(node.id, side, plan.version == Expedition.VERSION)
+		var room := Layout.room_at_origin(node.id, side, plan.version >= Expedition.BELFRY)
 		room.sockets = []
 		if node.id == plan.key_room:
 			room.tags.append("key")
@@ -231,6 +236,7 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 	var label: String = {
 		"iron_gate": "Unlock the iron gate",
 		"return_gate": "Open the return shortcut",
+		"tide_gate": "Open the Drowned Cathedral with the Oath Token",
 		"hidden_cache": "Shift the loose masonry",
 	}[gate]
 	if gate == "hidden_cache":
@@ -509,6 +515,9 @@ func _fixture(kit: Kit, id: String, kind: String, label: String, point: Vector3,
 	return fixture
 
 func _fixture_used(fixture: Fixture) -> void:
+	if fixture.id == "last_page" and not inventory.has("index_seal"):
+		interacted.emit("locked", "index_seal")
+		return
 	if guard_objective and fixture.id == ITEM_ID and not slain.has(Encounters.KEEPER_ID):
 		interacted.emit("locked", "warden")
 		return

@@ -31,7 +31,7 @@ func _run() -> void:
 	_check(keep.store.read().seed == test_seed, "seed flag reaches persisted run")
 	var saved_layout: Dictionary = keep.store.read().layout
 	_check(Expedition.generate(test_seed) == saved_layout, "layout is deterministic and saved on creation")
-	_check(keep.world.rooms.size() == 13, "sanctuary connects to twelve Barracks rooms")
+	_check(keep.world.rooms.size() == 19, "sanctuary connects to twelve Barracks rooms and six optional chambers")
 	await _key(KEY_M)
 	_check(keep.page == "map" and keep.ui.automap.positions.has("gatehouse"), "keyboard opens map with adjacent room")
 	_check(not keep.ui.automap.positions.has("cache"), "automap conceals secret room")
@@ -77,7 +77,9 @@ func _run() -> void:
 	_check(keep.state.items.has("reliquary_seal"), "hidden dead end contains the seal")
 	await _follow([key_room, "crossing"])
 	await _try_gate("iron_gate", "crossing", "cistern", true)
-	await _follow(["cistern", "hoist", "watch_post"])
+	await _follow(["cistern", "hoist"])
+	await _try_gate("tide_gate", "hoist", "font", false)
+	await _follow(["watch_post"])
 	_check(keep.world.room_at(keep.player.position) == "watch_post", "player reaches objective through rotated rooms")
 	await _aim_at(keep.world.fixtures.barracks_oath_token)
 	_check(keep.player.target() == keep.world.fixtures.barracks_oath_token, "reticle detects pickup")
@@ -92,13 +94,43 @@ func _run() -> void:
 	_check(keep.store.read().checkpoint == "watch_post", "Watch Post checkpoint saves")
 	_check(keep.store.read().visited.has("cache"), "checkpoint preserves discovered map")
 
+	await _follow(["hoist"])
+	await _try_gate("tide_gate", "hoist", "font", true)
+	await _follow(["font", "nave", "apse"])
+	await _aim_at(keep.world.fixtures.tide_pearl)
+	await _key(KEY_E)
+	_check(keep.state.items.has("tide_pearl"), "Tide Pearl is accessible above the water")
+	await _follow(["nave", "font", "bindery"])
+	await _aim_at(keep.world.fixtures.ledger)
+	await _key(KEY_E)
+	_check(keep.state.progress.quests.has("read_ledger"), "ledger can be read beside the carpet")
+	await _follow(["index"])
+	var answer := posmod(test_seed, 3)
+	var labels := ["Ash", "Glass", "Salt"]
+	await _aim_at(keep.world.fixtures[labels[(answer + 1) % 3]])
+	await _key(KEY_E)
+	_check(not keep.state.items.has("index_seal"), "unrelated heading leaves the page bound")
+	await _aim_at(keep.world.fixtures[labels[answer]])
+	await _key(KEY_E)
+	_check(keep.state.items.has("index_seal"), "correct ledger heading releases the seal")
+	await _walk_to(keep.world.room_groups.index.to_global(Vector3(1.04, 0, -2.93)))
+	await _follow(["stacks"])
+	await _key(KEY_M)
+	_check(keep.ui.map_heading.text == "Infinite Archive" and keep.ui.automap.positions.has("apse"),
+		"map labels the current region and preserves the other branch")
+	await _key(KEY_M)
+	await _aim_at(keep.world.fixtures.last_page)
+	await _key(KEY_E)
+	_check(keep.state.items.has("last_page") and keep.state.progress.marks == 48, "both regional relics yield marks")
+	await _follow(["index"])
+	await _follow(["bindery", "font", "hoist", "watch_post"])
 	await _try_gate("return_gate", "watch_post", "ward", true)
 	await _follow(["ward"])
 	await _walk_to(keep.world.room_center("ward") + Vector3(1.42, 0, -1.23))
 	await _aim_at(keep.world.fixtures.sentry_pay)
 	_check(keep.player.target() == keep.world.fixtures.sentry_pay, "scarred shield is reachable beside the bench")
 	await _key(KEY_E)
-	_check(keep.state.progress.marks == 12, "deserter cache yields twelve marks")
+	_check(keep.state.progress.marks == 60, "deserter cache yields twelve marks")
 	await _walk_to(keep.world.room_center("ward"))
 	await _follow([junction, "gatehouse", "hearth"])
 	_check(keep.world.room_at(keep.player.position) == "hearth", "physical shortcut returns to Last Hearth")
@@ -139,9 +171,12 @@ func _run() -> void:
 	_check(keep.world.bells.solved and not keep.world.fixtures.roll.visible and
 		not keep.world.fixtures.bellheart.visible and keep.state.items.has("bellheart"),
 		"saved roll stays solved and collected reward stays claimed")
-	_check(not keep.world.fixtures.sentry_pay.visible and keep.state.progress.marks == 12,
+	_check(not keep.world.fixtures.sentry_pay.visible and keep.state.progress.marks == 60,
 		"saved deserter pay cannot be claimed twice")
 
+	_check(keep.state.doors.has("tide_gate") and keep.state.visited.has("stacks") and
+		not keep.world.fixtures.last_page.visible and not keep.world.fixtures.tide_pearl.visible,
+		"gateway, map and regional rewards survive Continue")
 	# Drive normalized gamepad and raw touch events through the normal input handler.
 	var yaw: float = keep.player.rotation.y
 	_pad_axis(JOY_AXIS_RIGHT_X, 0.8)
@@ -200,6 +235,14 @@ func _run() -> void:
 	_check(keep.page == "title" and keep.store.read().items.has("barracks_oath_token"),
 		"canceling new game preserves checkpoint")
 	var original := Store.new_run(test_seed)
+	original.layout.version = 3
+	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id not in Layout.CHOIR + Layout.ARCHIVE)
+	original.layout.links = original.layout.links.filter(func(link): return link.b not in Layout.CHOIR + Layout.ARCHIVE)
+	Store.write_json(save_path, original)
+	keep.ui.command.emit("continue")
+	_check(keep.world.rooms.size() == 13 and keep.world.bells != null and not keep.world.fixtures.has("tide_gate"),
+		"version three Barracks stays unchanged")
+	keep.ui.command.emit("title")
 	original.layout.version = 2
 	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id != "belfry")
 	original.layout.links = original.layout.links.filter(func(link): return link.b != "belfry")
@@ -304,6 +347,8 @@ func _follow(route: Array, stop_at_gate := false) -> void:
 				await _walk_to(gate_position - direction.normalized() * 1.15)
 				return
 			await _walk_to(link.end if directly else link.start)
+			if destination == "index" and start == "stacks":
+				await _walk_to(keep.world.room_groups.index.to_global(Vector3(1.04, 0, -2.93)))
 			await _walk_to(keep.world.room_center(destination))
 			break
 		_check(keep.current_room == destination, "walked from %s to %s" % [start, destination])

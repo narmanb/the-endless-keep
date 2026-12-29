@@ -5,6 +5,8 @@ const PASSAGE_HEIGHT := 2.75
 
 # Each template reserves a through lane linking the fixed-width entry and exit sockets.
 const LEGACY_ROOM_COUNT := 6
+const CHOIR := ["font", "nave", "apse"]
+const ARCHIVE := ["bindery", "index", "stacks"]
 const TEMPLATES := [
 	{"id": "hearth", "name": "Last Hearth", "size": Vector3(12, 6, 13), "tone": "hearth", "dress": "courtyard"},
 	{"id": "gatehouse", "name": "Gatehouse", "size": Vector3(5, 3.7, 8), "tone": "ash", "dress": "piers"},
@@ -19,9 +21,21 @@ const TEMPLATES := [
 	{"id": "crossing", "name": "The Four Arches", "size": Vector3(9, 5.6, 8), "tone": "bronze", "dress": "crossing"},
 	{"id": "ward", "name": "Sentry Ward", "size": Vector3(7, 4, 7), "tone": "ash", "dress": "ward"},
 	{"id": "belfry", "name": "Belfry of the Last Roll", "size": Vector3(11, 8, 12), "tone": "slate", "dress": "bells"},
+	{"id": "font", "name": "Drowned Cathedral · Font", "size": Vector3(10, 7, 10), "tone": "slate", "dress": "tidal"},
+	{"id": "nave", "name": "The Flooded Nave", "size": Vector3(13, 12, 14), "tone": "slate", "dress": "tidal"},
+	{"id": "apse", "name": "Apse of Tears", "size": Vector3(11, 10, 11), "tone": "slate", "dress": "tidal"},
+	{"id": "bindery", "name": "Infinite Archive · Bindery", "size": Vector3(9, 5, 10), "tone": "bronze", "dress": "shelves"},
+	{"id": "index", "name": "The Revolving Index", "size": Vector3(11, 8, 11), "tone": "bronze", "dress": "shelves"},
+	{"id": "stacks", "name": "The Redacted Stacks", "size": Vector3(12, 11, 13), "tone": "bronze", "dress": "shelves"},
 ]
 
 const DETAILS := {
+	"font": {"tags": ["optional", "entrance"], "difficulty": 0, "landmark": "Floodline"},
+	"nave": {"tags": ["optional"], "difficulty": 2, "landmark": "Sunken pews"},
+	"apse": {"tags": ["optional"], "difficulty": 0, "landmark": "Tide rose"},
+	"bindery": {"tags": ["optional", "entrance"], "difficulty": 0, "landmark": "Reader’s ledger"},
+	"index": {"tags": ["optional", "puzzle"], "difficulty": 0, "landmark": "Rotating catalogue"},
+	"stacks": {"tags": ["optional"], "difficulty": 2, "landmark": "Quill seal"},
 	"hearth": {"tags": ["required", "safe", "checkpoint"], "difficulty": 0, "landmark": "Brazier"},
 	"gatehouse": {"tags": ["required", "entrance"], "difficulty": 1, "landmark": "Three ribs"},
 	"armory": {"tags": ["required"], "difficulty": 1, "landmark": "Weapon benches"},
@@ -89,5 +103,9 @@ static func _room(id: String) -> Dictionary:
 	var room := template(id).duplicate()
 	room.merge(DETAILS[id].duplicate(true))
 	room.region = "Last Hearth" if id == "hearth" else "Forgotten Barracks"
+	if id in CHOIR:
+		room.region = "Drowned Cathedral"
+	elif id in ARCHIVE:
+		room.region = "Infinite Archive"
 	room.floor_y = 0.0
 	return room

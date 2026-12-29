@@ -18,3 +18,7 @@
 - Wind, drips, timber, chain, coal and three bell tones are synthesized in `game/combat/foley.gd` from seeded noise, envelopes and oscillators. All are original non-musical sounds.
 
 The reference tree has no license file at the pinned commit. Record authorization, source path, revision, modifications and attribution before transferring any donor resource in a later phase.
+
+## Optional areas
+
+The flooded vaults, rose window, pews, bookcases, folios, hanging Index and puzzle fixtures are original procedural pieces in `game/world/wings.gd`. The painted water uses `game/art/tide.gdshader`. The Blind Chorister and Censor use the original combat rig, regalia shader and shared pigment atlas. The splash is synthesized by the existing Foley generator. The room images come from `tests/gallery.gd`. The creature images come from `tests/combat.gd` with `--capture-combat`.

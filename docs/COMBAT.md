@@ -18,9 +18,11 @@ The hearth tender offers directions. Rest at Last Hearth to refill health, two d
 | Creature | Health | Base damage | Windup | Recovery | Read in play |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Ash Guard | 78 | 24 | 0.82 s | 0.97 s | Iron shield and deliberate blade lift. Armor loses its advantage during recovery. |
-| Rag Scuttler | 42 | 16 | 0.40 s | 0.69 s | Low body, exposed ribs and quick claws. Strongest hearing among ordinary foes. |
+| Rag Scuttler | 42 | 16 | 0.40 s | 0.69 s | Low body, exposed ribs and quick claws. Hears movement up to 9 m away. |
 | Bell Watcher | 60 | 20 | 0.90 s | 1.23 s | Turquoise staff and a teal ring show the reach of its toll. |
 | Cinder Warden | 168 | 38 | 1.05 s | 1.22 s | Horned helmet, segmented plates and an amber ring. Pursuit and windups quicken at half health. |
+| Blind Chorister | 98 | 27 | 0.68 s | 1.04 s | In the nave it follows splashes up to 16 m away. Guard while wading and stay outside its 1.84 m detection radius. |
+| The Censor | 126 | 32 | 0.83 s | 1.12 s | The masked keeper of the Stacks takes 41% damage while armored. Solving the Index removes that protection. |
 
 The Warden guards the Oath Token. Retreat through the route you entered when you need to recover. The Counterweight Hall pressure grate flashes for 0.68 seconds before its spikes rise. It can catch you or a creature.
 
@@ -31,7 +33,7 @@ The encounter table derives a budget from the template's difficulty. Spawn check
 ## Tuning
 
 - Light strike costs 12 stamina and deals 35 base damage over 2.27 m. Heavy costs 28 and deals 65 over 2.62 m. Their windups are 0.13 and 0.39 seconds.
-- Ember bolt costs 20 stamina and one charge. It deals 44 base damage at up to 11 m along the aimed line. Draughts restore up to 42 health.
+- Ember bolt costs 20 stamina and one charge. It deals 44 base damage at up to 11 m along the aimed line. Draughts restore up to 42 health, or 57 with the Bellheart.
 - Perfect guard has a 0.19 second window and costs 7 stamina. Regular guard spends stamina based on incoming damage and passes 23% of that damage through.
 - Dodge costs 22 stamina. Its invulnerability lasts about 0.19 seconds and occupies part of the 0.40 second recovery.
 - The Warden resists heavy interrupts during its committed windup. Perfect guard still staggers it.

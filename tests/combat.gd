@@ -297,6 +297,7 @@ func _run() -> void:
 	await _key(KEY_H)
 	await _ticks(39)
 	_check(fighter.health == 77.0 and fighter.flasks == 1, "Bellheart restores 57 health per draught")
+	await _wings()
 	var prior: Dictionary = keep.store.read()
 	prior.version = 2
 	prior.erase("progress")
@@ -308,6 +309,46 @@ func _run() -> void:
 	Store.write_json(save_path, migrated)
 	_check(keep.store.read().is_empty(), "corrupt equipment record fails closed")
 	_finish()
+
+func _wings() -> void:
+	var singer := await _enter("nave", "chorister")
+	if not singer:
+		return
+	_aim(singer.point())
+	await _key(KEY_Q, true)
+	Input.action_press("move_forward")
+	await _ticks(22)
+	_check(singer.behavior == "patrol", "holding guard keeps a moving player quiet in the flood")
+	await _key(KEY_Q, false)
+	await _ticks(20)
+	Input.action_release("move_forward")
+	_check(singer.behavior == "investigate", "splashing draws a blind Chorister from beyond melee range")
+	await _capture_foe(singer, "chorister")
+	var censor := await _enter("stacks", "censor")
+	if not censor:
+		return
+	await _capture_foe(censor, "censor")
+	censor.behavior = "pursue"
+	var health: float = censor.health
+	censor.damage(10, false)
+	_check(is_equal_approx(health - censor.health, 4.1), "unbroken Index protects the Censor")
+	keep.world.fixtures.last_page.interact()
+	_check(not keep.state.items.has("last_page"), "the last page remains bound before the Index turns")
+	keep.world.fixtures.ledger.interact()
+	var answer: String = ["Ash", "Glass", "Salt"][posmod(int(keep.state.seed), 3)]
+	keep.world.fixtures[answer].interact()
+	health = censor.health
+	censor.damage(10, false)
+	_check(is_equal_approx(health - censor.health, 10.0), "the true heading strips the Censor’s armour")
+
+func _capture_foe(foe: CharacterBody3D, label: String) -> void:
+	if "--capture-combat" not in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
+		return
+	_stage(foe, Vector3(0, 0, 3.52))
+	foe._begin_attack(foe.global_position.direction_to(keep.player.global_position))
+	await _ticks(19)
+	await RenderingServer.frame_post_draw
+	keep.view.world.get_texture().get_image().save_png("user://" + label + ".png")
 
 func _launch() -> void:
 	keep = Game.instantiate()

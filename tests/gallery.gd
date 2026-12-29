@@ -18,6 +18,12 @@ const VIEWS := {
 	"cache": ["cache", 2.86, 0.08],
 	"ward": ["ward", 3.05, 0.06],
 	"hoist": ["hoist", 3.72, 0.27],
+	"font": ["font", 4.57, 0.11],
+	"nave": ["nave", 6.6, 0.23],
+	"apse": ["apse", 4.94, 0.26],
+	"bindery": ["bindery", 4.52, 0.04],
+	"index": ["index", 5.13, 0.19],
+	"stacks": ["stacks", 6.06, 0.22],
 }
 
 func _initialize() -> void:

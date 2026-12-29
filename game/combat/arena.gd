@@ -21,6 +21,7 @@ var room_id := ""
 var creatures: Array[Creature] = []
 var placed := {}
 var check_timer := 0.0
+var splash_timer := 0.0
 var tracked: Creature
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func _drop(id: String) -> void:
 func _physics_process(delta: float) -> void:
 	room_id = world.room_at(explorer.global_position)
 	sound.atmosphere(delta, room_id, world.room_center(room_id) if not room_id.is_empty() else Vector3.ZERO)
+	splash_timer -= delta
 	check_timer -= delta
 	if check_timer > 0.0 or room_id.is_empty():
 		return
@@ -92,7 +94,12 @@ func _physics_process(delta: float) -> void:
 		elif link.b == room_id:
 			_spawn_room(link.a)
 	var speed := Vector2(explorer.velocity.x, explorer.velocity.z).length()
-	if speed > 0.6:
+	if room_id in ["font", "nave", "apse"]:
+		if speed > 0.6 and not explorer.guarding and splash_timer <= 0.0:
+			splash_timer = 0.47
+			sound.play_effect("splash", explorer.global_position)
+			noise(explorer.global_position, 16.0)
+	elif speed > 0.6:
 		noise(explorer.global_position, 8.9 if speed > 4.3 else 2.7)
 
 func _spawn_room(room_key: String) -> void:
@@ -116,6 +123,8 @@ func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 		Vector2(0, -room.size.z / 2 + 1.15), Vector2(0, room.size.z / 2 - 1.15),
 		Vector2(distance_from_center, 0), Vector2(-distance_from_center, 0),
 	]
+	if type in ["chorister", "censor"]:
+		offsets.push_front(Vector2(-1.65, -1.45))
 	var capsule := CapsuleShape3D.new()
 	var stats: Dictionary = Encounters.TYPES[type]
 	capsule.radius = 0.26 * stats.size + 0.09

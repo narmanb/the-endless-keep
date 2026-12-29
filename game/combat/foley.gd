@@ -13,6 +13,7 @@ const EFFECTS := {
 	"cast": [0.48, 0.15, 0.37, 419.0],
 	"heal": [0.41, 0.04, 0.38, 697.0],
 	"trap": [0.39, 0.49, 0.46, 57.0],
+	"splash": [0.48, 0.61, 0.06, 213.0],
 	"drip": [0.83, 0.025, 0.41, 836.0],
 	"timber": [1.55, 0.08, 0.32, 83.0],
 	"chain": [1.31, 0.11, 0.19, 589.0],
@@ -25,6 +26,10 @@ static var bank := {}
 var draft: AudioStreamPlayer
 var interval := 1.0
 var random := RandomNumberGenerator.new()
+
+func _exit_tree() -> void:
+	for voice in get_children():
+		voice.stop()
 
 func start_air(seed_value: int) -> void:
 	random.seed = seed_value
@@ -41,14 +46,14 @@ func start_air(seed_value: int) -> void:
 func atmosphere(delta: float, room: String, center: Vector3) -> void:
 	if not draft:
 		return
-	var exposed := room in ["cistern", "watch_post", "belfry"]
+	var exposed := room in ["cistern", "watch_post", "belfry", "font", "nave", "apse"]
 	var level := -15.0 if exposed else (-29.0 if room == "hearth" else -22.0)
 	draft.volume_db = move_toward(draft.volume_db, level, delta * 5.0)
 	interval -= delta
 	if interval > 0.0 or room.is_empty():
 		return
 	var accent: String = {
-		"cistern": "drip", "cells": "drip", "hoist": "chain", "belfry": "chain",
+		"cistern": "drip", "font": "drip", "nave": "drip", "apse": "drip", "cells": "drip", "hoist": "chain", "belfry": "chain",
 		"gatehouse": "chain", "hearth": "coal", "watch_post": "coal", "cache": "coal",
 	}.get(room, "timber")
 	interval = random.randf_range(3.4, 8.6) if accent != "coal" else random.randf_range(0.82, 3.5)

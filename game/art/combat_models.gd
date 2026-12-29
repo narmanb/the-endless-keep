@@ -66,12 +66,12 @@ static func creature(parent: Node3D, type: String, height_scale: float) -> Dicti
 	var body := pivot(parent, Vector3.ZERO)
 	body.scale = Vector3.ONE * height_scale
 	var wide := 1.25 if type == "keeper" else 1.0
-	var thin := type == "watcher"
+	var thin := type in ["watcher", "chorister"]
 	var low := type == "scavenger"
 	var pilgrim := type == "pilgrim"
 	var height := 1.02 if low else 1.40
 	var torso := pivot(body, Vector3(0, height, 0))
-	var coat := LINEN if type in ["keeper", "pilgrim"] else (Color("#45676e") if thin else IRON)
+	var coat := LINEN if type in ["keeper", "pilgrim", "censor"] else (Color("#45676e") if thin else IRON)
 	taper(torso, Vector3(0, -0.35, 0), (0.35 if thin else 0.31) * wide, 0.26 * wide, 0.89, coat, 6)
 	if low:
 		box(torso, Vector3(0, -0.20, -0.22), Vector3(0.53, 0.37, 0.16), ASH)
@@ -121,6 +121,20 @@ static func creature(parent: Node3D, type: String, height_scale: float) -> Dicti
 			mantle.rotation.x = -0.25
 			box(mantle, Vector3(0, -0.6, 0), Vector3(0.48, 1.18, 0.078), LINEN, 0.16 * s)
 			box(mantle, Vector3(s * 0.19, -0.6, 0), Vector3(0.046, 1.14, 0.088), GOLD, 0.16 * s)
+	elif type == "chorister":
+		box(head, Vector3(0, 0.046, -0.265), Vector3(0.42, 0.135, 0.081), Color("3c716d"))
+		for s in [-1, 1]:
+			for i in 3:
+				box(torso, Vector3(s * (0.35 + 0.047 * i), 0.09, 0.13),
+					Vector3(0.05, 0.9 - i * 0.13, 0.081), MOON, -s * (0.23 + 0.16 * i))
+		taper(torso, Vector3(0, -0.79, 0), 0.55, 0.31, 0.84, Color("235b69"), 8)
+	elif type == "censor":
+		box(head, Vector3(0, 0.04, -0.216), Vector3(0.34, 0.41, 0.07), Color("fdd98d"))
+		box(head, Vector3(0, 0.064, -0.263), Vector3(0.43, 0.08, 0.042), COAL)
+		for s in [-1, 1]:
+			for i in 5:
+				box(torso, Vector3(s * (0.25 + i * 0.13), -0.13 + i * 0.092, 0.29),
+					Vector3(0.16, 0.79, 0.083), GOLD if i % 2 else LINEN, -s * i * 0.19)
 	elif type == "guard":
 		for i in 4:
 			box(head, Vector3(0, 0.245 - 0.03 * i, -0.07 + 0.09 * i), Vector3(0.09, 0.19, 0.1), LINEN, 0.09)

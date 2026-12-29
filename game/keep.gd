@@ -97,6 +97,7 @@ func _show_page(next: String) -> void:
 	var can_continue := page in ["title", "fallen"] and not store.read().is_empty()
 	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences, state)
 	if page == "map":
+		ui.map_heading.text = world.rooms_by_id[current_room].region
 		ui.map_location.text = "Last visited · " + world.rooms_by_id[current_room].name
 		ui.automap.configure(world, state, player.global_position, -player.global_basis.z, current_room)
 
@@ -180,6 +181,8 @@ func _world_interaction(kind: String, id: String) -> void:
 	match kind:
 		"bell":
 			_notice(world.bells.ring(id, state), 5.0)
+		"catalogue":
+			_notice(Barracks.Wings.read_index(world, state, id), 7.0)
 		"inscription":
 			_notice(world.bells.inscription(), 9.0)
 		"door":
@@ -187,14 +190,16 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice({
 				"barracks_gate": "The Barracks gate is open.",
 				"iron_gate": "The iron gate is open.",
+				"tide_gate": "Drowned Cathedral ahead. Guard to wade quietly. The side aisle leads to the Archive.",
 				"return_gate": "Shortcut open. Follow the passage back to the Gatehouse.",
 				"hidden_cache": "A hidden reliquary lies beyond.",
 			}.get(id, "Passage opened."))
 		"locked":
 			_notice({
+				"index_seal": "The page is bound. Read the ledger in the Bindery, then turn the Index.",
 				"iron_key": "Find the Iron Key in a side chamber.",
 				"warden": "Defeat the Cinder Warden to claim the Oath Token.",
-			}.get(id, "Recover the Oath Token to open the return shortcut."))
+			}.get(id, "Recover the Oath Token at the Watch Post to open this gate."))
 		"talk":
 			var hint := "Raise the gate and take the side path by the Four Arches to find the Iron Key."
 			if world.legacy:
@@ -214,13 +219,17 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(Journal.DIALOGUE.rescue, 7.0)
 		"item":
 			state.items.append(id)
+			if id in ["tide_pearl", "last_page"]:
+				state.progress.marks += 24
 			if id == "sentry_pay":
 				state.progress.marks += 12
 			if id == "barracks_oath_token":
 				state.progress.quests.append("barracks_oath")
 				state.progress.unlocks.append("watch_gateway")
 			_notice({
-				"barracks_oath_token": "Oath Token recovered. Find the shortcut or return through the Cistern.",
+				"barracks_oath_token": "Oath Token recovered. Return by shortcut or open the Cathedral in Counterweight Hall." if world.fixtures.has("tide_gate") else "Oath Token recovered. The gateway is awake.",
+				"last_page": "The missing name returns to the page. You found 24 marks.",
+				"tide_pearl": "A pearl from the drowned choir. You found 24 marks.",
 				"iron_key": "Iron Key recovered. It opens the gate to the Dry Cistern.",
 				"sentry_pay": "Twelve marks wrapped in a desertion order. The Ward stirs.",
 				"bellheart": "Bellheart recovered. Each draught now heals 15 more health.",

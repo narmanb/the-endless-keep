@@ -1,0 +1,299 @@
+extends Node
+
+const Bindings = preload("res://game/player/bindings.gd")
+const Explorer = preload("res://game/player/explorer.gd")
+const Barracks = preload("res://game/world/barracks.gd")
+const WorldView = preload("res://game/presentation/world_view.gd")
+const Interface = preload("res://game/ui/interface.gd")
+const Store = preload("res://game/persistence/checkpoints.gd")
+const Preferences = preload("res://game/persistence/preferences.gd")
+const CombatIntent = preload("res://game/combat/combat_intent.gd")
+
+var store := Store.new()
+var preferences_path := Preferences.PATH
+var preferences: Dictionary
+var state: Dictionary
+var seed_override: Variant = null
+var view: WorldView
+var ui: Interface
+var world: Barracks
+var player: Explorer
+var page := "title"
+var settings_origin := "title"
+var move_finger := -1
+var look_finger := -1
+var guard_finger := -1
+var touch_origin := Vector2.ZERO
+var notice_seconds := 0.0
+var pointer_guard_ready := true
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	Bindings.install()
+	_read_arguments()
+	preferences = Preferences.load_preferences(preferences_path)
+	view = WorldView.new()
+	add_child(view)
+	ui = Interface.new()
+	add_child(ui)
+	ui.command.connect(_command)
+	_build_run(Store.new_run(_starting_seed()))
+	_apply_settings()
+	_show_page("title")
+
+func _build_run(data: Dictionary) -> void:
+	if is_instance_valid(world):
+		view.world.remove_child(world)
+		world.queue_free()
+	state = data.duplicate(true)
+	world = Barracks.new()
+	view.world.add_child(world)
+	world.build(state)
+	world.interacted.connect(_world_interaction)
+	player = Explorer.new()
+	world.add_child(player)
+	player.place(world.spawns[state.checkpoint])
+	player.attack_requested.connect(func() -> void: _notice(CombatIntent.ATTACK_NOTICE, 1.2))
+	player.sway_enabled = preferences.sway
+	player.sensitivity = preferences.sensitivity
+
+func _show_page(next: String) -> void:
+	page = next
+	_clear_touch()
+	if is_instance_valid(player):
+		player.clear_intent()
+	get_tree().paused = not page.is_empty()
+	var capture := page.is_empty() and not OS.has_feature("mobile")
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
+	if not Input.is_action_pressed("guard"):
+		pointer_guard_ready = true
+	ui.show_menu(page, not store.read().is_empty(), int(state.seed) if page != "title" else _starting_seed(), preferences)
+
+func _command(action: String) -> void:
+	match action:
+		"continue":
+			var checkpoint := store.read()
+			if checkpoint.is_empty():
+				ui.show_error("No readable checkpoint is available.")
+				return
+			_build_run(checkpoint)
+			_show_page("")
+			_notice("Checkpoint restored.")
+		"new":
+			if not FileAccess.file_exists(store.path):
+				_start_new()
+			else:
+				_show_page("confirm_new")
+		"start":
+			_start_new()
+		"resume":
+			_show_page("")
+		"settings":
+			settings_origin = page
+			_show_page("settings")
+		"back":
+			_back()
+		"title":
+			_show_page("title")
+		"quit":
+			get_tree().quit()
+		_:
+			if action.begins_with("setting_"):
+				_adjust_setting(action.trim_prefix("setting_"))
+
+func _start_new() -> void:
+	var initial := Store.new_run(_starting_seed())
+	if store.write(initial) != OK:
+		ui.show_error("Could not create the starting checkpoint. Check available storage.")
+		return
+	_build_run(initial)
+	_show_page("")
+	_notice("Raise the gate to enter the Forgotten Barracks.", 4.5)
+
+func _back() -> void:
+	match page:
+		"":
+			_show_page("pause")
+		"pause":
+			_show_page("")
+		"settings":
+			_show_page(settings_origin)
+		"confirm_new":
+			_show_page("title")
+
+func _world_interaction(kind: String, id: String) -> void:
+	match kind:
+		"door":
+			state.doors.append(id)
+			_notice("The Barracks gate is open.")
+		"item":
+			state.items.append(id)
+			_notice("Oath Token recovered. Return to the Last Hearth or save at the Watch Post.", 5.0)
+		"checkpoint":
+			var updated := state.duplicate(true)
+			updated.checkpoint = id
+			if store.write(updated) != OK:
+				_notice("Checkpoint could not be saved.", 4.0)
+				return
+			state = updated
+			player.restore_stamina()
+			_notice("Checkpoint saved.")
+
+func _interact() -> void:
+	var fixture := player.target()
+	if fixture:
+		fixture.interact()
+
+func _process(delta: float) -> void:
+	if not page.is_empty():
+		return
+	if not Input.is_action_pressed("guard"):
+		pointer_guard_ready = true
+	var guarded := guard_finger >= 0 or (pointer_guard_ready and Input.is_action_pressed("guard"))
+	if guarded and not player.guarding:
+		_notice(CombatIntent.GUARD_NOTICE, 1.1)
+	player.set_guard(guarded)
+	ui.update_touch_state(move_finger >= 0, guarded)
+	if notice_seconds > 0:
+		notice_seconds -= delta
+		if notice_seconds <= 0:
+			ui.message("")
+	var fixture := player.target()
+	var caption: String = fixture.interaction_label() if fixture else ""
+	ui.update_hud(world.room_name(player.position.z), player.stamina, state.items.has(Barracks.ITEM_ID), caption)
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(ui):
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		ui.using_pad = true
+	elif event is InputEventKey or event is InputEventMouseMotion:
+		ui.using_pad = false
+	if event.is_action_pressed("fullscreen") and not OS.has_feature("mobile"):
+		_adjust_setting("fullscreen")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause") or (not page.is_empty() and event.is_action_pressed("ui_cancel")):
+		_back()
+		get_viewport().set_input_as_handled()
+		return
+	if not page.is_empty():
+		return
+
+	if event is InputEventScreenTouch:
+		_touch_contact(event)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and ui.touch_visible:
+		_touch_drag(event)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			player.turn(event.screen_relative, 0.0022)
+	elif event.is_action_pressed("interact"):
+		_interact()
+	elif event.is_action_pressed("attack") and event.device != InputEvent.DEVICE_ID_EMULATION:
+		player.attack()
+
+func _touch_contact(event: InputEventScreenTouch) -> void:
+	if not ui.touch_visible:
+		return
+	if not event.pressed or event.canceled:
+		if event.index == move_finger:
+			move_finger = -1
+			player.touch_motion = Vector2.ZERO
+		if event.index == look_finger:
+			look_finger = -1
+		if event.index == guard_finger:
+			guard_finger = -1
+		return
+
+	match ui.touch_action(event.position):
+		"pause":
+			_show_page("pause")
+		"interact":
+			_interact()
+		"guard":
+			if guard_finger < 0:
+				guard_finger = event.index
+		"attack":
+			player.attack()
+		_:
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.5:
+				if move_finger < 0:
+					move_finger = event.index
+					touch_origin = event.position
+			elif look_finger < 0:
+				look_finger = event.index
+
+func _touch_drag(event: InputEventScreenDrag) -> void:
+	var height := maxf(1.0, get_viewport().get_visible_rect().size.y)
+	if event.index == move_finger:
+		player.touch_motion = ((event.position - touch_origin) / (height * 0.095)).limit_length()
+	elif event.index == look_finger:
+		player.turn(event.relative / height, 3.15)
+
+func _clear_touch() -> void:
+	move_finger = -1
+	look_finger = -1
+	guard_finger = -1
+	pointer_guard_ready = false
+	if is_instance_valid(player):
+		player.touch_motion = Vector2.ZERO
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_instance_valid(player) and page.is_empty():
+			_show_page("pause")
+
+func _adjust_setting(key: String) -> void:
+	match key:
+		"height":
+			preferences.height = _next_option(Preferences.HEIGHTS, preferences.height)
+		"sensitivity":
+			preferences.sensitivity = _next_option([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], preferences.sensitivity)
+		"interface_scale":
+			preferences.interface_scale = _next_option([0.8, 0.9, 1.0, 1.1, 1.25], preferences.interface_scale)
+		"sway", "touch", "fullscreen":
+			preferences[key] = not preferences[key]
+		_:
+			return
+	_apply_settings()
+	if key == "interface_scale" and page == "settings":
+		_show_page("settings")
+		ui.setting_buttons.interface_scale.grab_focus()
+	else:
+		ui.update_settings(preferences)
+	if Preferences.save_preferences(preferences, preferences_path) != OK:
+		ui.show_error("Settings changed for this session. They could not be saved.")
+
+func _apply_settings() -> void:
+	view.height_limit = preferences.height
+	view.update_resolution()
+	player.sensitivity = preferences.sensitivity
+	player.sway_enabled = preferences.sway
+	ui.configure(preferences.interface_scale, OS.has_feature("mobile") or preferences.touch)
+	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return
+	var target := Window.MODE_FULLSCREEN if preferences.fullscreen else Window.MODE_WINDOWED
+	if get_window().mode != target:
+		get_window().mode = target
+
+func _next_option(options: Array, current: Variant) -> Variant:
+	return options[(options.find(current) + 1) % options.size()]
+
+func _starting_seed() -> int:
+	if seed_override != null:
+		return seed_override
+	var saved := store.read()
+	return int(saved.get("seed", Store.DEFAULT_SEED))
+
+func _read_arguments() -> void:
+	for value in OS.get_cmdline_user_args():
+		var argument := value.trim_prefix("--seed=")
+		if value.begins_with("--seed=") and argument.is_valid_int():
+			seed_override = clampi(argument.to_int(), -Store.MAX_SEED, Store.MAX_SEED)
+
+func _notice(text: String, seconds := 2.7) -> void:
+	ui.message(text)
+	notice_seconds = seconds

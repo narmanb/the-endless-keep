@@ -1,0 +1,23 @@
+# Architecture
+
+The application scene in `game/keep.tscn` owns the run state, checkpoints, pause, scene lifetime and input routing. The world subtree stops during pause. The menu and input router continue processing. The world renders through a Compatibility SubViewport with nearest-neighbor scaling. The application window renders the UI independently.
+
+| Module | Owner and interface |
+| --- | --- |
+| Player | `game/player/` owns input actions, capsule movement, sprint stamina, view rotation and the interaction ray. The controller emits attack and guard intent. |
+| World and templates | `game/world/` resolves versioned template records into a fixed critical path. Rooms have stable IDs, exact bounds and aligned entry and exit sockets. The world builds geometry and emits fixture interactions with stable IDs. |
+| Combat | `game/combat/` hosts Phase 1 feedback for input. Future combat systems can consume the controller signals and use separate encounter data. |
+| Persistence | `game/persistence/` validates a versioned checkpoint, writes to an adjacent temporary file, then renames into place. Settings have their own versioned document. |
+| Presentation | `game/presentation/` owns the render target and resolution. The world currently supplies placeholder geometry, materials and lights. |
+| UI | `game/ui/` owns title, pause, settings, checkpoint feedback, HUD and touch target layout. The application routes touch using independent finger IDs. |
+| Content | Versioned authored template definitions live in `game/world/barracks_layout.gd` for this slice. Items and encounters can become separate resource collections when their first full systems land. |
+
+## Data contracts
+
+- **Rooms and sockets v1.** The template record has `id`, display `name`, box `size` in meters, `tone`, and `dress`. A resolved room adds boundary and center Z coordinates and seeded dressing side. The fixed sockets are centered in the ±Z faces, with zero floor offset, 2.4 m width, and 2.75 m clear height. Hearth has an exit, Watch Post has an entry, and other rooms have both. Future graph instances can persist socket IDs and transforms alongside room instance IDs.
+- **Items v1.** An item definition uses a stable string `id`, a display name, and a category. World placements refer to that ID and have their own transform. The Oath Token uses `barracks_oath_token` and is the only item in this slice. Saves keep stable item IDs. Equipment and stacked counts will need a migration.
+- **Encounters v1.** Reserved fields are `id`, `room_tags`, `budget`, and `spawns` with stable actor IDs and a socket or local transform. Phase 1 ships no encounter records.
+- **Checkpoints v1.** JSON object with `version`, integer `seed`, checkpoint ID `checkpoint`, collected item IDs `items`, and opened door IDs `doors`. New Game writes the starting checkpoint. The Last Hearth and Watch Post fixtures commit the current state. Continue resolves the saved ID to an authored spawn and restores consumed fixtures. Unsupported or malformed saves leave Continue unavailable. Menu confirmation protects an existing file when starting over.
+- **Preferences v1.** JSON object with world height, look sensitivity, interface scale, camera sway, touch HUD override and fullscreen. Separate from expedition state.
+
+Phase 3 can replace the fixed path with a validated graph while retaining stable template, socket and fixture IDs. Persist resolved graph decisions before introducing layout changes that would otherwise alter the meaning of an old seed.

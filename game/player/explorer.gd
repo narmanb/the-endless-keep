@@ -1,0 +1,105 @@
+extends CharacterBody3D
+
+signal attack_requested
+signal guard_changed(active: bool)
+
+const EYE_HEIGHT := 1.58
+const WALK_SPEED := 3.4
+const SPRINT_SPEED := 5.2
+const REACH := 3.0
+
+var sensitivity := 1.0
+var sway_enabled := true
+var touch_motion := Vector2.ZERO
+var stamina := 100.0
+var guarding := false
+var camera: Camera3D
+var aim: RayCast3D
+var head: Node3D
+var stride := 0.0
+var winded := false
+
+func _ready() -> void:
+	floor_snap_length = 0.2
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.height = 1.75
+	capsule.radius = 0.32
+	collider.shape = capsule
+	collider.position.y = capsule.height * 0.5
+	add_child(collider)
+
+	head = Node3D.new()
+	head.position.y = EYE_HEIGHT
+	add_child(head)
+	camera = Camera3D.new()
+	camera.fov = 76.0
+	camera.near = 0.06
+	camera.far = 85.0
+	head.add_child(camera)
+	camera.make_current()
+	aim = RayCast3D.new()
+	aim.target_position = Vector3.FORWARD * REACH
+	aim.add_exception(self)
+	head.add_child(aim)
+
+func place(spawn: Transform3D) -> void:
+	global_transform = spawn
+	head.rotation = Vector3.ZERO
+	camera.position = Vector3.ZERO
+	camera.rotation = Vector3.ZERO
+	velocity = Vector3.ZERO
+	restore_stamina()
+	clear_intent()
+	reset_physics_interpolation()
+
+func turn(relative: Vector2, scale: float) -> void:
+	rotation.y = wrapf(rotation.y - relative.x * scale * sensitivity, -PI, PI)
+	head.rotation.x = clampf(head.rotation.x - relative.y * scale * sensitivity, -1.43, 1.43)
+
+func _physics_process(delta: float) -> void:
+	turn(Input.get_vector("look_left", "look_right", "look_up", "look_down"), 2.45 * delta)
+	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	movement = (movement + touch_motion).limit_length()
+	var moving := movement.length_squared() > 0.01
+	var sprinting := moving and not guarding and Input.is_action_pressed("sprint") and not winded
+	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	if guarding:
+		speed *= 0.6
+	var direction := basis * Vector3(movement.x, 0, movement.y)
+	velocity.x = move_toward(velocity.x, direction.x * speed, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, direction.z * speed, 25.0 * delta)
+	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
+	move_and_slide()
+	stamina = clampf(stamina + (-27.0 if sprinting else 18.0) * delta, 0.0, 100.0)
+	winded = stamina == 0.0 or (winded and stamina < 22.0)
+
+	var planar_speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	stride += planar_speed * delta * 2.2
+	var sway := Vector3(sin(stride) * 0.025, cos(stride * 2.0) * 0.022, 0.0)
+	sway *= minf(planar_speed / WALK_SPEED, 1.0) if sway_enabled and is_on_floor() else 0.0
+	camera.position = camera.position.lerp(sway, 1.0 - exp(-14.0 * delta))
+
+func target() -> Node3D:
+	aim.force_raycast_update()
+	var hit := aim.get_collider() as Node3D
+	if hit and hit.has_method("interaction_label") and not hit.interaction_label().is_empty():
+		return hit
+	return null
+
+func restore_stamina() -> void:
+	stamina = 100.0
+	winded = false
+
+func attack() -> void:
+	attack_requested.emit()
+
+func set_guard(active: bool) -> void:
+	if guarding == active:
+		return
+	guarding = active
+	guard_changed.emit(active)
+
+func clear_intent() -> void:
+	touch_motion = Vector2.ZERO
+	set_guard(false)

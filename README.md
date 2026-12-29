@@ -1,1 +1,28 @@
-# the-endless-keep
+# The Endless Keep
+
+An original first-person dark-fantasy dungeon crawler built in Godot 4. The Phase 1 build connects the Last Hearth sanctuary to five greybox rooms in the Forgotten Barracks.
+
+Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and retrieve the Oath Token at the Watch Post. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected token, and open gate.
+
+| Action | Keyboard and mouse | Controller | Touch |
+| --- | --- | --- | --- |
+| Move and look | WASD or arrows, mouse | Left and right sticks | Drag left and right halves independently |
+| Sprint | Left or right Shift | Left stick click | |
+| Interact | E | South face button | ACT |
+| Strike and guard | Left click and Q | Right and left bumpers | STRIKE and GUARD |
+| Pause and resume | Esc | Start | PAUSE and Resume |
+| Fullscreen | F11 | Settings | |
+
+Strike and guard are input placeholders for the combat phase. Mobile shows touch controls by default. Desktop lets you enable the touch overlay in Settings. Settings also offers look sensitivity, camera sway, interface scale, and 180p, 360p, 540p, and native world rendering. The HUD renders separately at window resolution.
+
+## Verification
+
+Run the smoke scene from the project directory.
+
+```sh
+godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
+```
+
+For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed changes greybox dressing placement. The room order is authored.
+
+See [phase status](docs/PHASE_STATUS.md) and [handoff](docs/HANDOFF.md) for the implementation gate and platform verification.

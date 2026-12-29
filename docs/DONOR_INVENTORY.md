@@ -1,0 +1,18 @@
+# Donor inventory
+
+Read-only remote `narmanb/the-unwritten-path`, `main` / `v0.13-fixed-grain` at [71c3752](https://github.com/narmanb/the-unwritten-path/tree/71c3752ba4019ed105fc6db8639972906f2d3c63). The committed project has 22 files totaling about 121 KiB. The README documents Godot 4.3. Source inspection confirms default Painted style, Close Grain, Ground Original and height 180 with nearest-neighbor output. The Astra branch documents Motion Native parity to this revision and defaults to an experimental motion option in its current build. The pinned baseline launched headless from a scratch snapshot in Godot 4.7.2.
+
+| Donor source | Decision | Behavior, dependencies and portability |
+| --- | --- | --- |
+| `project.godot`, `main.tscn` | Adapt | Compatibility project and a small script-driven scene. Keep the renderer choice and build separate player, world and UI modules. |
+| `main.gd`, camera and movement | Adapt | The script builds a 1.75 m capsule and camera, reads all input types and slides along terrain. It calls `valley.gd` for its spawn and embeds fullscreen, volume, graphics and movement in one runtime. Use independent authored spawns, a separate controller and a context ray. |
+| `main.gd`, viewport and HUD | Adapt | The script sets a 180p, aspect-preserving 3D target and nearest scaling. The full-size overlay has an independent safe-area layout. The second SubViewport handles selectable post effects. Phase 1 implements the principal viewport and a fresh menu/HUD. |
+| `main.gd`, mobile input | Adapt | Independent touch IDs, left movement, right look, large controls, landscape and gamepad alternatives. The input code depends on donor HUD and art toggles. Keep the interaction model and add context, strike, guard and pause controls. |
+| `painterly.gdshader`, `surface.gdshader`, `classic.gdshader`, `art_canvas.gdshader` | Adapt as visual reference | Painted uses a procedural brush atlas, world-space grain, distance fog and authored mesh tint. The baseline Close Grain is a surface preset. Canvas reconstruction uses a viewport texture and is optional. Phase 2 should compare dungeon surfaces to the baseline and measure any effect added. |
+| `art_reconstruct.gdshader` | Reject for this slice | Older spatial screen/depth experiment. The pinned runtime selects the later canvas path. |
+| `painter.gd`, `paint.gd`, `classic.gd` | Adapt as visual reference | Generate atlases, sky, meshes and canopy data at runtime. No shipped textures are needed for those generators. The Classic atlas and meshes are based on an earlier HTML renderer, so derived artwork requires an ownership check before transfer. |
+| `valley.gd`, `vista.gd`, `sky.gdshader`, water shaders | Reject for this slice | Outdoor valley, forest batches, castle, terrain, river and sky are coupled to the donor scene. Dungeon geometry, collision, lighting and fog start from local modules. |
+| `tools/compose.py`, optional `music/woodland.wav` | Reject | The build script generates a donor track. The WAV is absent from the pinned tree. Phase 1 uses silence. |
+| `export_presets.cfg`, `.github/workflows/android.yml` | Adapt later | ARM64 debug APK pipeline uses Godot templates, Android tooling and a cached debug key. Donor package identity and signing material belong to the donor. The workflow performs headless startup and artifact existence checks. The pinned tree has no standalone test scene. |
+
+No donor files, assets, secrets, history, or signing material were copied into the new repository. The pinned tree has no repository license file. Future transfers require verified authorization and a provenance entry with donor path, commit, destination and modifications.

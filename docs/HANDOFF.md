@@ -1,34 +1,31 @@
-# Phase 0–1 handoff
+# Phase 2 handoff
 
-**Branch** `develop/endless-keep`
+- Branch `develop/endless-keep`
+- Verified playable commit `383d35a601c7182906c31c114df1f41aaa968627`
+- Reference `narmanb/the-unwritten-path` at `71c3752ba4019ed105fc6db8639972906f2d3c63`
+- Next phase is **3 · Dungeon generation and navigation** on **Sol 6.2 High**.
 
-**Verified implementation commit** `be5bf2987656c55ee7e5428c4746d0824ede198b`
+## What landed
 
-**Donor reference** `narmanb/the-unwritten-path` at `71c3752ba4019ed105fc6db8639972906f2d3c63`
+Last Hearth, Gatehouse and Dry Cistern are the visual samples. The other three rooms use the shared kit with lighter dressing. The same playable route still leads to the Oath Token and back. Look for the gold broken sun at checkpoints.
 
-The playable foundation includes Last Hearth, five connected Barracks templates, capsule collision, first-person look, a ray-operated gate, the Oath Token, and save points at Last Hearth and Watch Post. Continue restores the last checkpoint, gate and token. Desktop and mobile input use the same player actions, with independent movement and look fingers on touch. The 180p default renders the world through a Compatibility SubViewport while the HUD and menus render in the main window.
-
-## Changed files
-
-- `project.godot`, `game/keep.tscn`, and `game/keep.gd` establish the project, application lifecycle, input routing and settings.
-- `game/player/`, `game/world/`, `game/presentation/` and `game/ui/` implement movement, room templates, interactions, the render target and menus.
-- `game/persistence/` stores versioned checkpoints and preferences. `game/combat/` provides temporary intent feedback.
-- `tests/smoke.tscn` and `tests/smoke.gd` exercise the slice.
-- `docs/` contains the supplied plan, architecture, donor inventory, art notes, asset provenance and phase status.
+- `game/art/` builds the eight-tile pigment atlas, indexed masonry, props, room lighting, baked contact masks, sky, fire and dust.
+- `game/world/barracks.gd` and `barracks_layout.gd` compose the rooms. The cistern is now 12 m wide and 10.5 m tall. Stable IDs, Z boundaries and v1 checkpoints carry over.
+- `game/ui/interface.gd` centers the reticle on the camera ray and outlines the HUD.
+- `tests/gallery.gd` captures world and HUD views. The [art bible](ART_BIBLE.md) compares the running donor and three playable spaces. [Provenance](ASSET_PROVENANCE.md) records the two reference screenshots and the original runtime work.
 
 ## Verification
 
-On Linux with Godot 4.7.2, ran startup and all 46 smoke assertions from a clean archive of the implementation commit. The smoke scene walks the full collision route, checks the closed and raised gate, collects the token, saves at both checkpoints, backtracks to Last Hearth, reloads into a fresh scene and rejects a truncated checkpoint. It also tests controller axes and multitouch input with synthetic events.
+Godot 4.7.2 on Linux. All 46 smoke checks passed headlessly and with Compatibility OpenGL on Mesa llvmpipe. The test traverses the closed gate, token, both checkpoints, backtracking, pause, settings and reload. Controller and multitouch events are synthetic. Run the last two commands with a graphics display.
 
 ```sh
-godot --headless --path . --quit-after 10
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
+godot --path . --fixed-fps 60 --resolution 1152x648 tests/smoke.tscn -- --seed=314159
+godot --path . --fixed-fps 60 --resolution 1152x648 --script res://tests/gallery.gd
 ```
 
-A separate X11 run using the Compatibility renderer on Mesa llvmpipe rendered the title and gameplay. Native keyboard and mouse input started a run, walked to the gate, raised it, and entered the Armory. Donor startup was checked headless from a scratch snapshot. Android and Windows exports, real Android touch, and hardware performance are pending. Export templates are absent from the Cloud machine.
+The pinned donor rendered at 320 × 180 with Painted, Close Grain and Ground Original. Inspected moving frames for the three Keep samples at 180p and 360p. On a 1280 × 576 window the settings button produced 400 × 180, 800 × 360, 1200 × 540 and 1280 × 576. Checked the touch overlay at 125% scale. Real Android input, Windows, exports and device frame pacing remain unverified. Fine nearest-sampled detail can shimmer during motion. Contact masks approximate shadows and the courtyard stairs are decorative.
 
-## Next gate
+## Start Phase 3
 
-Switch to **Astra 6.3 High** for Phase 2. Compare the running donor's Painted / Close Grain / Native 180p / Ground Original baseline at the pinned revision. Build an original modular castle kit, then evaluate and capture Last Hearth, Gatehouse and Dry Cistern at 180p and a higher preset. Update the art bible with measured settings, screenshots and provenance. The current walls, fixtures, light and props are intentional greyboxes. The room order is authored and the debug seed affects dressing. Graph generation lands in Phase 3.
-
-No donor source or assets entered this project. Verify authorization before directly transferring any donor file.
+Read [phase status](PHASE_STATUS.md), [architecture](ARCHITECTURE.md) and the [master plan](MASTER_PLAN.md). Replace the fixed Z chain with a validated, seeded graph. Keep the three sample compositions and sanctuary stable. Current room dressing and shader light positions use world coordinates. Transform these together with collision, socket directions and spawns when rotating a template. Update the capture poses and walk tests to follow stable IDs. Preserve old checkpoints through an explicit layout migration or the v1 path. Validate reachable keys, objectives and return routes, then add the discovery map and repeatable multi-seed tests. Stop at the next requested gate.

@@ -1,31 +1,29 @@
-# Phase 2 handoff
+# Phase 3–4 handoff
 
 - Branch `develop/endless-keep`
-- Verified playable commit `383d35a601c7182906c31c114df1f41aaa968627`
-- Reference `narmanb/the-unwritten-path` at `71c3752ba4019ed105fc6db8639972906f2d3c63`
-- Next phase is **3 · Dungeon generation and navigation** on **Sol 6.2 High**.
+- Verified Phase 3 implementation `7f94da96bf483909d1ab26cf8079aeec36c24b8a`
+- Verified Phase 4 playable implementation `1696195762d3dc3ead1572c5631257bca61c327f`
+- Next phase is **5 · Sanctuary, inventory and progression** on **Sol 6.2 Medium**.
 
 ## What landed
 
-Last Hearth, Gatehouse and Dry Cistern are the visual samples. The other three rooms use the shared kit with lighter dressing. The same playable route still leads to the Oath Token and back. Look for the gold broken sun at checkpoints.
-
-- `game/art/` builds the eight-tile pigment atlas, indexed masonry, props, room lighting, baked contact masks, sky, fire and dust.
-- `game/world/barracks.gd` and `barracks_layout.gd` compose the rooms. The cistern is now 12 m wide and 10.5 m tall. Stable IDs, Z boundaries and v1 checkpoints carry over.
-- `game/ui/interface.gd` centers the reticle on the camera ray and outlines the HUD.
-- `tests/gallery.gd` captures world and HUD views. The [art bible](ART_BIBLE.md) compares the running donor and three playable spaces. [Provenance](ASSET_PROVENANCE.md) records the two reference screenshots and the original runtime work.
+- `game/world/expedition_layout.gd` persists a twelve-room seeded graph with an Iron Key branch, a loop, a hidden reliquary and a shorter return route. `barracks.gd` assembles oriented rooms and collision-backed passages. `game/ui/automap.gd` distinguishes visited rooms, unexplored neighbors, open and closed passages, and locks. [Generation guide and map capture](GENERATION.md)
+- `game/combat/` owns weapon timing, stamina, guard, dodge, damage, bolts, draughts, four creature archetypes, the Counterweight Hall trap and original procedural effects. `game/art/combat_models.gd` builds the blade, shield and creature silhouettes. The hearth tender gives directions. The Warden guards the Oath Token. [Combat guide and rendered Warden](COMBAT.md)
+- `game/persistence/checkpoints.gd` keeps graph decisions, map discovery, gate states, pickups, defeats, health and remaining supplies in the checkpoint. Version one saves restore the original route and spawns. Last Hearth restores health and supplies. Watch Post saves remaining supplies. Death resumes the last checkpoint.
 
 ## Verification
 
-Godot 4.7.2 on Linux. All 46 smoke checks passed headlessly and with Compatibility OpenGL on Mesa llvmpipe. The test traverses the closed gate, token, both checkpoints, backtracking, pause, settings and reload. Controller and multitouch events are synthetic. Run the last two commands with a graphics display.
+On Linux with Godot 4.7.2, a clean staged tree passed 516 generation seeds across 16 graph layouts, all 83 navigation and persistence checks, and all 32 combat checks. The route smoke passed headlessly on a seed representative of each graph layout. Combat passed on eight additional seeds. Rendered Compatibility OpenGL runs covered both the navigation route and the combat test. The capture script also verified the two world render heights and independent HUD after room transforms. The GL checks used Mesa llvmpipe and dummy audio.
 
 ```sh
+godot --headless --path . --script tests/generation.gd
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
-godot --path . --fixed-fps 60 --resolution 1152x648 tests/smoke.tscn -- --seed=314159
-godot --path . --fixed-fps 60 --resolution 1152x648 --script res://tests/gallery.gd
+godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
+godot --path . --fixed-fps 60 --resolution 1024x576 tests/combat.tscn -- --seed=314159 --capture-combat
 ```
 
-The pinned donor rendered at 320 × 180 with Painted, Close Grain and Ground Original. Inspected moving frames for the three Keep samples at 180p and 360p. On a 1280 × 576 window the settings button produced 400 × 180, 800 × 360, 1200 × 540 and 1280 × 576. Checked the touch overlay at 125% scale. Real Android input, Windows, exports and device frame pacing remain unverified. Fine nearest-sampled detail can shimmer during motion. Contact masks approximate shadows and the courtyard stairs are decorative.
+The navigation smoke disables combat to isolate collision, layout and save regressions. The combat smoke uses live encounters with repeatable staging and simulated input. Real Android touch, physical controllers, audible mix, Windows and hardware performance need playtesting. The short expedition is a systems slice. The 10–20 minute target still needs content and combat pacing work. Foes use local detours and stay in their assigned rooms.
 
-## Start Phase 3
+## Start Phase 5
 
-Read [phase status](PHASE_STATUS.md), [architecture](ARCHITECTURE.md) and the [master plan](MASTER_PLAN.md). Replace the fixed Z chain with a validated, seeded graph. Keep the three sample compositions and sanctuary stable. Current room dressing and shader light positions use world coordinates. Transform these together with collision, socket directions and spawns when rotating a template. Update the capture poses and walk tests to follow stable IDs. Preserve old checkpoints through an explicit layout migration or the v1 path. Validate reachable keys, objectives and return routes, then add the discovery map and repeatable multi-seed tests. Stop at the next requested gate.
+Use the existing two checkpoints and stable item and creature IDs. Replace the simple supplies and objective labels with inventory, equipment, upgrades and hub interactions. Maintain checkpoint compatibility for both the original route and the seeded graph. Define death consequences and progression retention across the expedition and sanctuary, then verify a discover–fight–loot–return–upgrade–repeat loop.

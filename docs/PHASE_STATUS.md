@@ -9,7 +9,8 @@
 | 4. Combat and creatures | Complete | Melee, guard, dodge, bolts and draughts, three creature archetypes, the Warden, a floor trap and recovery. |
 | 5. Sanctuary, inventory and progression | Complete | Last Hearth services, loot, equipment, rescue, gateways and checkpoint recovery. |
 | 6. Content production and atmosphere | First-region gate complete | Twelve Barracks rooms, belfry puzzle, secrets, Watch Post arena and ambience. Drowned Cathedral and Infinite Archive are playable three-room prototypes. |
-| 7. Dungeon laws and safe variation | Next | Sol 6.2 High. |
-| 8–9 | Pending | See [master plan](MASTER_PLAN.md). |
+| 7. Dungeon laws and safe variation | Complete | Silence changes detection and feedback. Passage opens a validated, persistent vault entrance. Earlier checkpoints retain their layouts. |
+| 8. Performance, Android builds and QA | Next | Sol 6.2 Medium. |
+| 9. Integrated polish and release candidate | Pending | See [master plan](MASTER_PLAN.md). |
 
 See [generation and navigation](GENERATION.md) for route and validation details. Real Android touch, handheld performance, Windows testing and exports remain pending.

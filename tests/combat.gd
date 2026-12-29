@@ -538,6 +538,10 @@ func _check(ok: bool, name_of_check: String) -> void:
 		failures += 1
 
 func _finish() -> void:
+	# Let the audio server release stopped voices before shutting down Godot.
+	keep.queue_free()
+	for frame in 5:
+		await get_tree().process_frame
 	DirAccess.remove_absolute(save_path)
 	DirAccess.remove_absolute(prefs_path)
 	print("Combat smoke: %d failures" % failures)

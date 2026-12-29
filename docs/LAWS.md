@@ -20,3 +20,5 @@ The seed chooses the vault’s side when the expedition starts. The vault has on
 If you lack the law or ten loose marks, the seal stays shut. You can reach the Apse, claim the Tide Pearl for 24 marks and return past the seal regardless. Checkpoints store learned laws, the opened seal, discoveries and the claimed votive. Death and rallying preserve them.
 
 Continuity, Hunger and Reversal are future work.
+
+[Silence in the Flooded Nave](captures/silence.png) · [Sealed choir door](captures/passage.png) · [Inside the vault at 180p](captures/choir-vault180.png)

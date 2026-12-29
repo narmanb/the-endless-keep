@@ -1,17 +1,17 @@
-# Phase 6 handoff
+# Phase 7 handoff
 
-- Branch `develop/endless-keep`
-- Barracks milestone `c6b5d64ec94d835b3ee5c6f73e5a38f8108f4f4a`
-- Playable commit `a4c3f160350e9490158848691fed3b1e2226bd06`
-- Next phase is **7 · Dungeon laws and safe variation** on **Sol 6.2 High**.
+- Development branch `develop/endless-keep`
+- Playable commit `4c561cb68c95fe8cc46ab0c748a5d301ac708166`
+- Next phase is **8 · Performance, Android builds and QA** on **Sol 6.2 Medium**.
 
 ## What landed
 
-New Game includes Last Hearth, twelve Forgotten Barracks rooms and two optional **three-room prototypes**. Continue keeps the saved geography. The [route guide](GENERATION.md) covers the belfry, hidden reliquary, deserter cache, enlarged Watch Post and the Oath Token gate in Counterweight Hall. [Art bible and captures](ART_BIBLE.md) and [asset provenance](ASSET_PROVENANCE.md) record the original work.
+Learn Silence at the Drowned Cathedral Font to spend a bolt charge on 12 seconds of quiet movement and attacks. Eight seconds of recovery follow. The HUD shows both timers. The audio accessibility setting restores player feedback while preserving the in-game effect on detection. Enemy warning sounds are unaffected.
 
-- `game/world/belfry.gd`, `game/art/barracks_kit.gd` and `game/world/barracks.gd` add the bell sequence and Bellheart, sun inlays, armament displays, candle shrines, arena and optional Sentry Ward encounter.
-- `game/world/wings.gd`, `game/art/tide.gdshader`, `game/art/combat_models.gd` and `game/combat/` add wading, the Blind Chorister, the revolving Index, the Censor, creature poses, material batching and synthesized ambience. The Cathedral and Archive need more routes, encounters and pacing work. Hollow Village and Inverted Keep remain unbuilt.
-- `game/world/expedition_layout.gd`, `barracks_layout.gd`, `game/keep.gd`, `game/ui/interface.gd`, `game/progression/journal.gd` and `game/persistence/checkpoints.gd` connect the puzzles, rewards and map. Checkpoint v3 accepts layout v1 through v4. Keep earlier graphs and gate requirements intact.
+Learn Passage at the Apse of Tears. Spend ten loose marks at the blue seal in the nave to open the Chorister’s Vault permanently and reveal it on the automap. The vault is an optional dead end whose side is fixed when a new expedition generates. The Tide Pearl can fund the opening. Checkpoints preserve the learned laws, open passage and discoveries. A world rebuild clears Silence’s timers. Continue preserves layout versions 1–4. The new content appears in layout 5. Continuity, Hunger and Reversal remain future work. [Player guide](LAWS.md)
+
+- `game/world/expedition_layout.gd` validates the new optional link and preserves the older graph formats. `game/world/wings.gd` places the law items, seal and reward.
+- `game/combat/arena.gd`, `game/keep.gd` and `game/ui/interface.gd` connect player audio, hearing, input, HUD and persistence.
 
 ## Verify
 
@@ -20,12 +20,11 @@ godot --headless --path . --script tests/generation.gd
 godot --headless --path . --script tests/atmosphere.gd
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
 godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
-godot --path . --fixed-fps 60 --resolution 1152x648 --script res://tests/gallery.gd
-godot --path . --fixed-fps 60 --resolution 800x450 tests/combat.tscn -- --seed=314159 --capture-combat
+godot --path . --fixed-fps 60 --resolution 800x450 tests/combat.tscn -- --seed=314159 --capture-laws
 ```
 
-Linux Godot 4.7.2 passed 516 generated seeds, all 16 representative walking routes, 11 atmosphere and puzzle checks, 132 navigation and input checks on seed 314159, and 72 combat and progression checks. The movement suite isolates navigation by disabling combat. Combat tests stage individual encounters with simulated controls. The rendered combat test and 180p/360p gallery ran on Compatibility OpenGL using Mesa llvmpipe and dummy audio. The tests cover audio samples and logic. Audible balance, pacing through an uninterrupted live expedition, real phone and controller input, performance and platform exports remain unverified.
+Linux Godot 4.7.2 passed 516 generation seeds, 32 representative walking routes, 11 atmosphere and puzzle checks, 151 navigation checks on seed 314159, and 90 combat checks. The preceding commit also produced 512 layout 4 checkpoints which this build accepted, with identical prior room and link decisions. The navigation suite disables combat, and combat tests stage encounters with simulated inputs. Rendered combat used Mesa llvmpipe and dummy audio. Physical control feel, audible balance and real Android performance remain unverified.
 
-## Start Phase 7
+## Start Phase 8
 
-Integrate two laws with costs, gameplay explanations, persistent state and combination tests. Silence can use the Cathedral’s splash detection. Passage needs a prevalidated optional link. Retain every discovered route, original retreat path, required gate and quest item. See the [master plan](MASTER_PLAN.md).
+Build and verify the Android debug APK and Windows export, establish performance baselines, and document Galaxy S25 Plus and Retroid checks. Keep the 180p default and compare controls, safe areas, rendering and resume behavior before changing settings. [Master plan](MASTER_PLAN.md)

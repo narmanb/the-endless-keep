@@ -41,11 +41,14 @@ func start_air(seed_value: int) -> void:
 	add_child(draft)
 	draft.stream = bank.draft
 	draft.volume_db = -32.0
-	draft.play()
 
 func atmosphere(delta: float, room: String, center: Vector3) -> void:
 	if not draft:
 		return
+	# Title and checkpoint rebuilds can create the arena before it can process.
+	# Start the loop when the player actually enters the active world.
+	if not draft.playing:
+		draft.play()
 	var exposed := room in ["cistern", "watch_post", "belfry", "font", "nave", "apse"]
 	var level := -15.0 if exposed else (-29.0 if room == "hearth" else -22.0)
 	draft.volume_db = move_toward(draft.volume_db, level, delta * 5.0)

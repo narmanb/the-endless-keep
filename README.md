@@ -1,8 +1,8 @@
 # The Endless Keep
 
-An original first-person dark-fantasy dungeon crawler built in Godot 4. Explore Last Hearth and five linked rooms in the Forgotten Barracks. The [visual guide](docs/ART_BIBLE.md) compares the three Phase 2 sample spaces at 180p and 360p.
+An original first-person dark-fantasy dungeon crawler built in Godot 4. Enter the Forgotten Barracks from Last Hearth and explore a twelve-room seeded expedition. The [visual guide](docs/ART_BIBLE.md) compares the three Phase 2 sample spaces at 180p and 360p.
 
-Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and retrieve the Oath Token at the Watch Post. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected token, and open gate.
+Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and find the Iron Key on a side path before retrieving the Oath Token at the Watch Post. The token opens a return shortcut. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected items, opened gates, and discovered map.
 
 | Action | Keyboard and mouse | Controller | Touch |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ Open `project.godot` and run the main scene, or run `godot --path .`. Start a ne
 | Sprint | Left or right Shift | Left stick click | |
 | Interact | E | South face button | ACT |
 | Strike and guard | Left click and Q | Right and left bumpers | STRIKE and GUARD |
+| Automap | M | Y | MAP |
 | Pause and resume | Esc | Start | PAUSE and Resume |
 | Fullscreen | F11 | Settings | |
 
@@ -23,6 +24,6 @@ Run the smoke scene from the project directory.
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
 ```
 
-For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed changes room dressing. The room order is authored.
+For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed chooses the route shape, room placements, and dressing. See [generation and navigation](docs/GENERATION.md).
 
 See [phase status](docs/PHASE_STATUS.md) and [handoff](docs/HANDOFF.md) for the implementation gate and platform verification.

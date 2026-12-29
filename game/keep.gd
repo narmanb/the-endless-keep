@@ -26,6 +26,8 @@ var guard_finger := -1
 var touch_origin := Vector2.ZERO
 var notice_seconds := 0.0
 var pointer_guard_ready := true
+var current_room := ""
+var map_origin := ""
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -53,6 +55,9 @@ func _build_run(data: Dictionary) -> void:
 	player = Explorer.new()
 	world.add_child(player)
 	player.place(world.spawns[state.checkpoint])
+	current_room = state.checkpoint
+	if not state.visited.has(current_room):
+		state.visited.append(current_room)
 	player.attack_requested.connect(func() -> void: _notice(CombatIntent.ATTACK_NOTICE, 1.2))
 	player.sway_enabled = preferences.sway
 	player.sensitivity = preferences.sensitivity
@@ -68,7 +73,11 @@ func _show_page(next: String) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	if not Input.is_action_pressed("guard"):
 		pointer_guard_ready = true
-	ui.show_menu(page, not store.read().is_empty(), int(state.seed) if page != "title" else _starting_seed(), preferences)
+	var can_continue := page == "title" and not store.read().is_empty()
+	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences)
+	if page == "map":
+		ui.map_location.text = "Last visited · " + world.rooms_by_id[current_room].name
+		ui.automap.configure(world, state, player.global_position, -player.global_basis.z, current_room)
 
 func _command(action: String) -> void:
 	match action:
@@ -89,6 +98,9 @@ func _command(action: String) -> void:
 			_start_new()
 		"resume":
 			_show_page("")
+		"map":
+			map_origin = page
+			_show_page("map")
 		"settings":
 			settings_origin = page
 			_show_page("settings")
@@ -119,6 +131,8 @@ func _back() -> void:
 			_show_page("")
 		"settings":
 			_show_page(settings_origin)
+		"map":
+			_show_page(map_origin)
 		"confirm_new":
 			_show_page("title")
 
@@ -126,17 +140,29 @@ func _world_interaction(kind: String, id: String) -> void:
 	match kind:
 		"door":
 			state.doors.append(id)
-			_notice("The Barracks gate is open.")
+			_notice({
+				"barracks_gate": "The Barracks gate is open.",
+				"iron_gate": "The iron gate is open.",
+				"return_gate": "Shortcut open. Follow the passage back to the Gatehouse.",
+				"hidden_cache": "A hidden reliquary lies beyond.",
+			}.get(id, "Passage opened."))
+		"locked":
+			_notice("Find the Iron Key in a side chamber." if id == "iron_key"
+				else "Recover the Oath Token to open the return shortcut.")
 		"item":
 			state.items.append(id)
-			_notice("Oath Token recovered. Return to the Last Hearth or save at the Watch Post.", 5.0)
+			_notice({
+				"barracks_oath_token": "Oath Token recovered. Find the shortcut or return through the Cistern.",
+				"iron_key": "Iron Key recovered. It opens the gate to the Dry Cistern.",
+				"reliquary_seal": "You recovered the seal from the hidden reliquary.",
+			}.get(id, "Item recovered."), 5.0)
 		"checkpoint":
 			var updated := state.duplicate(true)
 			updated.checkpoint = id
 			if store.write(updated) != OK:
 				_notice("Checkpoint could not be saved.", 4.0)
 				return
-			state = updated
+			state.checkpoint = id
 			player.restore_stamina()
 			_notice("Checkpoint saved.")
 
@@ -161,7 +187,14 @@ func _process(delta: float) -> void:
 			ui.message("")
 	var fixture := player.target()
 	var caption: String = fixture.interaction_label() if fixture else ""
-	ui.update_hud(world.room_name(player.position.z), player.stamina, state.items.has(Barracks.ITEM_ID), caption)
+	var room_id := world.room_at(player.global_position)
+	var room_name := "Passage"
+	if not room_id.is_empty():
+		current_room = room_id
+		room_name = world.rooms_by_id[room_id].name
+		if not state.visited.has(room_id):
+			state.visited.append(room_id)
+	ui.update_hud(room_name, player.stamina, state.items, caption)
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(ui):
@@ -172,6 +205,13 @@ func _input(event: InputEvent) -> void:
 		ui.using_pad = false
 	if event.is_action_pressed("fullscreen") and not OS.has_feature("mobile"):
 		_adjust_setting("fullscreen")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("map") and page in ["", "pause", "map"]:
+		if page == "map":
+			_back()
+		else:
+			_command("map")
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause") or (not page.is_empty() and event.is_action_pressed("ui_cancel")):
@@ -211,6 +251,8 @@ func _touch_contact(event: InputEventScreenTouch) -> void:
 	match ui.touch_action(event.position):
 		"pause":
 			_show_page("pause")
+		"map":
+			_command("map")
 		"interact":
 			_interact()
 		"guard":

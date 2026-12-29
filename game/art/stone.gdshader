@@ -3,6 +3,7 @@ render_mode unshaded, fog_disabled;
 
 uniform sampler2D pigments : filter_nearest, repeat_disable;
 uniform sampler2D contact_map : filter_linear, repeat_disable;
+uniform mat4 room_from_world;
 uniform vec3 ambient;
 uniform vec3 haze;
 uniform vec3 bounds; // half width, center z, half depth
@@ -12,8 +13,9 @@ varying vec3 face;
 varying vec3 stain;
 
 void vertex() {
-	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	face = mat3(MODEL_MATRIX) * NORMAL;
+	mat4 room_from_model = room_from_world * MODEL_MATRIX;
+	point = (room_from_model * vec4(VERTEX, 1.0)).xyz;
+	face = mat3(room_from_model) * NORMAL;
 	stain = COLOR.rgb;
 }
 

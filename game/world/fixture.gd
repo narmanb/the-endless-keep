@@ -4,6 +4,7 @@ signal used(fixture: StaticBody3D)
 
 var id: String
 var kind: String
+var required_item := ""
 var caption: String
 var available := true
 

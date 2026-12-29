@@ -4,12 +4,12 @@ extends SceneTree
 const Game = preload("res://game/keep.tscn")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const VIEWS := {
-	"hearth": Vector3(0, 1.0, 0.18),
-	"gate": Vector3(0, -6.75, 0.05),
-	"gatehouse": Vector3(0, -9.7, 0.08),
-	"armory": Vector3(0, -18.5, 0.0),
-	"cistern": Vector3(0, -38.95, 0.40),
-	"watch": Vector3(0, -51.5, 0.0),
+	"hearth": ["hearth", 3.5, 0.18],
+	"gate": ["hearth", -4.25, 0.05],
+	"gatehouse": ["gatehouse", 3.3, 0.08],
+	"armory": ["armory", 4.0, 0.0],
+	"cistern": ["cistern", 5.05, 0.40],
+	"watch": ["watch_post", 3.0, 0.0],
 }
 
 func _initialize() -> void:
@@ -30,9 +30,12 @@ func _run() -> void:
 	game._start_new()
 	game.ui.message("")
 	for key: String in VIEWS:
-		var pose: Vector3 = VIEWS[key]
-		game.player.place(Transform3D(Basis.IDENTITY, Vector3(pose.x, 0.01, pose.y)))
-		game.player.head.rotation.x = pose.z
+		var pose: Array = VIEWS[key]
+		var group: Node3D = game.world.room_groups[pose[0]]
+		var center: Vector3 = game.world.room_center(pose[0])
+		var point := center + group.global_basis * Vector3(0.0, 0.01, pose[1])
+		game.player.place(Transform3D(group.global_basis, point))
+		game.player.head.rotation.x = pose[2]
 		for height in [180, 360]:
 			game.preferences.height = height
 			game._apply_settings()

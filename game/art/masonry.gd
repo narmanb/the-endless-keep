@@ -19,6 +19,7 @@ func _init(parent: Node3D, room: Dictionary, seed_value: int) -> void:
 	material = ShaderMaterial.new()
 	material.shader = STONE
 	material.set_shader_parameter("pigments", Paint.atlas())
+	material.set_shader_parameter("room_from_world", host.global_transform.affine_inverse())
 	room_bounds = Vector3(room.size.x / 2, room.center_z, room.size.z / 2)
 	material.set_shader_parameter("bounds", room_bounds)
 	contact.fill(Color.WHITE)

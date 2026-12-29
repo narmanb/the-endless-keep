@@ -2,6 +2,8 @@ extends Control
 
 signal command(action: String)
 
+const Map = preload("res://game/ui/automap.gd")
+
 const INK := Color("#151418")
 const PAPER := Color("#ebe1cb")
 const BRASS := Color("#e6ba83")
@@ -24,6 +26,8 @@ var using_pad := false
 var setting_buttons := {}
 var default_focus: Button
 var menu_error: Label
+var automap: Map
+var map_location: Label
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -71,7 +75,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 	center.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var card := PanelContainer.new()
-	card.custom_minimum_size.x = minf(510, get_viewport_rect().size.x - 85)
+	card.custom_minimum_size.x = minf(670 if page == "map" else 510, size.x - 85)
 	card.add_theme_stylebox_override("panel", _style(Color("#19171e"), Color("#725a44"), 18))
 	center.add_child(card)
 	menu_box = VBoxContainer.new()
@@ -94,9 +98,19 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 		"pause":
 			_heading("Expedition paused", 35)
 			_button("Resume", "resume")
+			_button("Automap", "map")
 			_button("Settings", "settings")
 			_button("Return to Title", "title")
 			_caption("Your progress resumes from the last saved checkpoint.")
+		"map":
+			_heading("Forgotten Barracks", 35)
+			map_location = Label.new()
+			menu_box.add_child(map_location)
+			automap = Map.new()
+			automap.custom_minimum_size.y = clampf(size.y * 0.53, 200.0, 350.0)
+			menu_box.add_child(automap)
+			_caption("H  Last Hearth    □  Visited    ?  Unexplored\n─  Open passage    dashed  Closed    ×  Locked")
+			_button("Close Map", "back")
 		"settings":
 			_heading("Settings", 35)
 			_setting("height")
@@ -141,9 +155,16 @@ func update_settings(prefs: Dictionary) -> void:
 		setting_buttons.touch.text = "Touch controls   •   " + _on_off(prefs.touch)
 		setting_buttons.fullscreen.text = "Fullscreen   •   " + _on_off(prefs.fullscreen)
 
-func update_hud(room: String, stamina: float, has_token: bool, target_caption: String) -> void:
+func update_hud(room: String, stamina: float, items: Array, target_caption: String) -> void:
 	room_label.text = room
-	item_label.text = "Oath Token secured" if has_token else ""
+	var carried := PackedStringArray()
+	if items.has("iron_key"):
+		carried.append("Iron Key")
+	if items.has("barracks_oath_token"):
+		carried.append("Oath Token")
+	if items.has("reliquary_seal"):
+		carried.append("Reliquary Seal")
+	item_label.text = "  ·  ".join(carried)
 	stamina_bar.value = stamina
 	stamina_bar.visible = stamina < 99.5
 	var control := "ACT" if touch_visible else ("A" if using_pad else "E")
@@ -164,7 +185,7 @@ func update_touch_state(moving: bool, guarding: bool) -> void:
 func touch_action(at: Vector2) -> String:
 	if not touch_visible:
 		return ""
-	for action in ["interact", "attack", "guard", "pause"]:
+	for action in ["interact", "attack", "guard", "pause", "map"]:
 		if touch_buttons[action].get_global_rect().has_point(at):
 			return action
 	return ""
@@ -213,7 +234,7 @@ func _build_hud() -> void:
 	stamina_bar.offset_top = -32
 	stamina_bar.offset_bottom = -24
 
-	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"]]:
+	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"]]:
 		var label := Label.new()
 		label.text = entry[1]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -246,6 +267,7 @@ func _layout() -> void:
 	_place_touch("attack", PRESET_BOTTOM_RIGHT, Rect2(-1.24 * unit, -1.24 * unit, unit, unit))
 	_place_touch("guard", PRESET_BOTTOM_RIGHT, Rect2(-1.24 * unit, -2.5 * unit, unit, unit))
 	_place_touch("pause", PRESET_TOP_RIGHT, Rect2(-1.3 * unit, 0, 1.3 * unit, unit * 0.63))
+	_place_touch("map", PRESET_TOP_RIGHT, Rect2(-2.57 * unit, 0, 1.08 * unit, unit * 0.63))
 
 func _place_touch(action: String, anchor: int, bounds: Rect2) -> void:
 	var label: Label = touch_buttons[action]

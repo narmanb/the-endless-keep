@@ -10,7 +10,7 @@ static func install() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"sprint": [KEY_SHIFT], "interact": [KEY_E], "pause": [KEY_ESCAPE],
-		"fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
+		"map": [KEY_M], "fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
 	}
 	for action: String in keys:
 		InputMap.add_action(action)
@@ -21,7 +21,7 @@ static func install() -> void:
 
 	var buttons := {
 		"sprint": JOY_BUTTON_LEFT_STICK, "interact": JOY_BUTTON_A,
-		"pause": JOY_BUTTON_START, "attack": JOY_BUTTON_RIGHT_SHOULDER,
+		"pause": JOY_BUTTON_START, "map": JOY_BUTTON_Y, "attack": JOY_BUTTON_RIGHT_SHOULDER,
 		"guard": JOY_BUTTON_LEFT_SHOULDER,
 	}
 	for action: String in buttons:

@@ -1,6 +1,7 @@
 extends RefCounted
 
-const VERSION := 1
+const Expedition = preload("res://game/world/expedition_layout.gd")
+const VERSION := 2
 const DEFAULT_SEED := 180013
 const MAX_SEED := 2147483647
 const CHECKPOINTS := ["hearth", "watch_post"]
@@ -11,11 +12,23 @@ func _init(file_path := "user://checkpoint.json") -> void:
 	path = file_path
 
 static func new_run(seed: int) -> Dictionary:
-	return {"version": VERSION, "seed": seed, "checkpoint": "hearth", "items": [], "doors": []}
+	return {
+		"version": VERSION, "seed": seed, "checkpoint": "hearth", "items": [], "doors": [],
+		"layout": Expedition.generate(seed), "visited": ["hearth"],
+	}
 
 func read() -> Dictionary:
 	var data: Variant = _read_json(path)
 	if valid(data):
+		if data.version == 1:
+			data.version = VERSION
+			data.layout = {"version": 1}
+			data.visited = ["hearth"]
+			if data.checkpoint != "hearth":
+				data.visited.append(data.checkpoint)
+		data.version = int(data.version)
+		data.seed = int(data.seed)
+		Expedition.normalize(data.layout)
 		return data
 	return {}
 
@@ -25,7 +38,7 @@ func write(data: Dictionary) -> Error:
 	return write_json(path, data)
 
 static func valid(data: Variant) -> bool:
-	if not data is Dictionary or data.get("version") != VERSION:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != VERSION):
 		return false
 	var seed: Variant = data.get("seed")
 	if not _number(seed) or seed != floorf(seed) or seed < -MAX_SEED or seed > MAX_SEED:
@@ -38,6 +51,26 @@ static func valid(data: Variant) -> bool:
 		for id: Variant in data[key]:
 			if not id is String:
 				return false
+	if data.version == 1:
+		return true
+	if not Expedition.validate(data.get("layout")).is_empty() or not data.get("visited") is Array:
+		return false
+	var known := ["hearth", "gatehouse", "armory", "cells", "cistern", "watch_post"]
+	if data.layout.version == Expedition.VERSION:
+		known = Expedition.by_id(data.layout).keys()
+		var walked := Expedition.reachable(data.layout, [], data.doors, "hearth", [], false)
+		if not walked.has(data.checkpoint):
+			return false
+		for id: String in data.doors:
+			var required: String = Expedition.GATES.get(id, "")
+			if not required.is_empty() and not data.items.has(required):
+				return false
+		for id: Variant in data.visited:
+			if not walked.has(id):
+				return false
+	for id: Variant in data.visited:
+		if not known.has(id):
+			return false
 	return true
 
 static func _number(value: Variant) -> bool:

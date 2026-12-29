@@ -1,0 +1,189 @@
+extends RefCounted
+
+const Templates = preload("res://game/world/barracks_layout.gd")
+const VERSION := 2
+const CELL_SIZE := 16.0
+const DIRECTIONS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const KEY := "iron_key"
+const OBJECTIVE := "barracks_oath_token"
+const GATES := {
+	"barracks_gate": "",
+	"iron_gate": KEY,
+	"return_gate": OBJECTIVE,
+	"hidden_cache": "",
+}
+
+# Author the route and its dependencies first. Place its nodes on a connected
+# motif with distinct sockets. A seed selects the mirror and room assignments.
+static func generate(seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var side := 1 if rng.randi_range(0, 1) == 0 else -1
+	var junction := "armory" if rng.randi_range(0, 1) == 0 else "cells"
+	var key_room := "cells" if junction == "armory" else "armory"
+	var branch := rng.randi_range(0, 1)
+	var nodes := [
+		_node("hearth", 0, 0, 0),
+		_node("gatehouse", 0, -1, 0),
+		_node(junction, 0, -2, 0),
+		_node("crossing", 0, -3, 0),
+		_node(key_room, -side, -3, 0),
+		_node("cistern", side, -3, -side),
+		_node("watch_post", 2 * side, -2, 2),
+		_node("gallery", -side, -1, 0),
+		_node("stores", -side, -2, 0),
+		_node("cache", -2 * side if branch == 0 else -side, -3 - branch, side if branch == 0 else 0),
+		_node("hoist", 2 * side, -3, 0),
+		_node("ward", side, -2, 0),
+	]
+	var links := [
+		_link("hearth", "gatehouse", "barracks_gate"),
+		_link("gatehouse", junction),
+		_link(junction, "crossing"),
+		_link("crossing", key_room),
+		_link("crossing", "cistern", "iron_gate"),
+		_link("cistern", "hoist"),
+		_link("hoist", "watch_post"),
+		_link("gatehouse", "gallery"),
+		_link("gallery", "stores"),
+		_link("stores", junction),
+		_link(key_room, "cache", "hidden_cache"),
+		_link("watch_post", "ward", "return_gate"),
+		_link("ward", junction),
+	]
+	if rng.randi_range(0, 1) == 1:
+		links.append(_link("stores", key_room))
+	var layout := {"version": VERSION, "nodes": nodes, "links": links, "key_room": key_room}
+	if validate(layout).is_empty():
+		return layout
+	# Keep a canonical authored route available if a generator revision fails.
+	push_warning("Expedition seed %d failed validation. Using the original Barracks." % seed)
+	return {"version": 1}
+
+static func _node(id: String, x: int, z: int, turn: int) -> Dictionary:
+	return {"id": id, "x": x, "z": z, "turn": turn}
+
+static func _link(a: String, b: String, gate := "") -> Dictionary:
+	return {"a": a, "b": b, "gate": gate}
+
+static func normalize(layout: Dictionary) -> void:
+	layout.version = int(layout.version)
+	if layout.version == VERSION:
+		for node: Dictionary in layout.nodes:
+			for field in ["x", "z", "turn"]:
+				node[field] = int(node[field])
+
+static func by_id(layout: Dictionary) -> Dictionary:
+	var result := {}
+	for node: Dictionary in layout.nodes:
+		result[node.id] = node
+	return result
+
+static func cell(node: Dictionary) -> Vector2i:
+	return Vector2i(int(node.x), int(node.z))
+
+static func direction(from: Dictionary, to: Dictionary) -> Vector2i:
+	return cell(to) - cell(from)
+
+static func socket(from: Dictionary, direction_to: Vector2i) -> int:
+	return posmod(DIRECTIONS.find(direction_to) + int(from.turn), 4)
+
+static func requirement(link: Dictionary) -> String:
+	return GATES.get(link.gate, "")
+
+static func validate(layout: Variant) -> String:
+	if not layout is Dictionary:
+		return "Missing layout"
+	if layout.get("version") == 1:
+		return "" if layout.size() == 1 else "Invalid legacy layout"
+	if layout.get("version") != VERSION or not layout.get("nodes") is Array or not layout.get("links") is Array:
+		return "Unsupported layout"
+	if layout.nodes.size() != Templates.TEMPLATES.size() or layout.links.size() > layout.nodes.size() * 2:
+		return "Invalid graph size"
+	var nodes := {}
+	var occupied := {}
+	for node: Variant in layout.nodes:
+		if not node is Dictionary or not node.get("id") is String or not Templates.has_template(node.id):
+			return "Unknown template"
+		if not _integer(node.get("x"), -8, 8) or not _integer(node.get("z"), -8, 8) or not _integer(node.get("turn"), -3, 3):
+			return "Invalid placement"
+		if occupied.has(cell(node)) or nodes.has(node.id):
+			return "Overlapping room or duplicate ID"
+		occupied[cell(node)] = true
+		nodes[node.id] = node
+	if nodes.size() != Templates.TEMPLATES.size() or not nodes.has(layout.get("key_room")):
+		return "Missing required room"
+	if cell(nodes.hearth) != Vector2i.ZERO or nodes.hearth.turn != 0:
+		return "Moved sanctuary"
+	if not layout.key_room in ["armory", "cells"]:
+		return "Invalid key location"
+	var sockets := {}
+	var gates := {}
+	for link: Variant in layout.links:
+		if not link is Dictionary or not nodes.has(link.get("a")) or not nodes.has(link.get("b")) or not link.get("gate") is String:
+			return "Invalid connection"
+		var delta := direction(nodes[link.a], nodes[link.b])
+		if not DIRECTIONS.has(delta):
+			return "Connections need cardinal adjacent sockets"
+		var a_socket := socket(nodes[link.a], delta)
+		var b_socket := socket(nodes[link.b], -delta)
+		if not Templates.accepts_socket(link.a, a_socket) or not Templates.accepts_socket(link.b, b_socket):
+			return "Incompatible room socket"
+		var a_key := "%s/%d" % [link.a, a_socket]
+		var b_key := "%s/%d" % [link.b, b_socket]
+		if sockets.has(a_key) or sockets.has(b_key):
+			return "Socket connected twice"
+		sockets[a_key] = true
+		sockets[b_key] = true
+		if not link.gate.is_empty():
+			if not GATES.has(link.gate) or gates.has(link.gate):
+				return "Invalid gate assignment"
+			gates[link.gate] = link
+	if gates.size() != GATES.size() or gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
+		return "Missing expedition gate"
+	if gates.hidden_cache.b != "cache" or gates.return_gate.a != "watch_post":
+		return "Invalid secret or shortcut placement"
+	if _degree(layout, "cache") != 1 or _degree(layout, "hearth") != 1:
+		return "Secret or sanctuary has an extra entrance"
+	var before_key := reachable(layout, [], [])
+	if not before_key.has(layout.key_room) or before_key.has("watch_post"):
+		return "Key dependency violated"
+	var critical := reachable(layout, [KEY], [], "hearth", ["return_gate", "hidden_cache"])
+	if not critical.has("watch_post"):
+		return "Objective unreachable"
+	var returned := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["hidden_cache"])
+	if not returned.has("hearth") or reachable(layout, [KEY, OBJECTIVE], []).size() != nodes.size():
+		return "Disconnected room or blocked return"
+	var backtrack := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["return_gate", "hidden_cache"])
+	if not backtrack.has("hearth") or returned.hearth >= backtrack.hearth:
+		return "Shortcut does not shorten the return"
+	return ""
+
+static func _degree(layout: Dictionary, id: String) -> int:
+	var count := 0
+	for link: Dictionary in layout.links:
+		if link.a == id or link.b == id:
+			count += 1
+	return count
+
+# When allow_open is false this models the physical passages in a checkpoint.
+static func reachable(layout: Dictionary, items: Array, doors: Array, start := "hearth",
+		excluded: Array = [], allow_open := true) -> Dictionary:
+	var found := {start: 0}
+	var queue := [start]
+	while not queue.is_empty():
+		var room: String = queue.pop_front()
+		for link: Dictionary in layout.links:
+			var next: String = link.b if link.a == room else (link.a if link.b == room else "")
+			if next.is_empty() or found.has(next) or excluded.has(link.gate):
+				continue
+			var required := requirement(link)
+			var can_open := allow_open and (required.is_empty() or items.has(required))
+			if not link.gate.is_empty() and not doors.has(link.gate) and not can_open:
+				continue
+			found[next] = found[room] + 1
+			queue.append(next)
+	return found
+
+static func _integer(value: Variant, lo: int, hi: int) -> bool:
+	return (value is int or value is float) and value >= lo and value <= hi and value == floorf(value)

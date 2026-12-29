@@ -1,10 +1,10 @@
 extends RefCounted
 
-const VERSION := 1
 const PASSAGE_WIDTH := 2.4
 const PASSAGE_HEIGHT := 2.75
 
 # Each template reserves a through lane linking the fixed-width entry and exit sockets.
+const LEGACY_ROOM_COUNT := 6
 const TEMPLATES := [
 	{"id": "hearth", "name": "Last Hearth", "size": Vector3(12, 6, 13), "tone": "hearth", "dress": "courtyard"},
 	{"id": "gatehouse", "name": "Gatehouse", "size": Vector3(5, 3.7, 8), "tone": "ash", "dress": "piers"},
@@ -12,15 +12,36 @@ const TEMPLATES := [
 	{"id": "cells", "name": "Collapsed Cells", "size": Vector3(7.5, 3.5, 10), "tone": "ash", "dress": "cells"},
 	{"id": "cistern", "name": "Dry Cistern", "size": Vector3(12, 10.5, 12), "tone": "slate", "dress": "basins"},
 	{"id": "watch_post", "name": "Watch Post", "size": Vector3(7, 4, 9), "tone": "bronze", "dress": "watch"},
+	{"id": "gallery", "name": "Shield Gallery", "size": Vector3(7, 4.5, 9), "tone": "ash", "dress": "gallery"},
+	{"id": "stores", "name": "Quartermaster's Stores", "size": Vector3(8, 4, 8), "tone": "bronze", "dress": "stores"},
+	{"id": "cache", "name": "Sealed Reliquary", "size": Vector3(5, 3.8, 6), "tone": "hearth", "dress": "cache"},
+	{"id": "hoist", "name": "Counterweight Hall", "size": Vector3(8, 6.5, 8), "tone": "slate", "dress": "hoist"},
+	{"id": "crossing", "name": "The Four Arches", "size": Vector3(9, 5.6, 8), "tone": "bronze", "dress": "crossing"},
+	{"id": "ward", "name": "Sentry Ward", "size": Vector3(7, 4, 7), "tone": "ash", "dress": "ward"},
 ]
+
+const DETAILS := {
+	"hearth": {"tags": ["required", "safe", "checkpoint"], "difficulty": 0, "landmark": "Brazier"},
+	"gatehouse": {"tags": ["required", "entrance"], "difficulty": 1, "landmark": "Three ribs"},
+	"armory": {"tags": ["required"], "difficulty": 1, "landmark": "Weapon benches"},
+	"cells": {"tags": ["required"], "difficulty": 1, "landmark": "Barred cells"},
+	"cistern": {"tags": ["required"], "difficulty": 2, "landmark": "Suspended wheel"},
+	"watch_post": {"tags": ["required", "objective", "checkpoint"], "difficulty": 3, "landmark": "Oath shrine"},
+	"gallery": {"tags": ["optional", "loop"], "difficulty": 1, "landmark": "Paired banners"},
+	"stores": {"tags": ["optional", "loop"], "difficulty": 1, "landmark": "Supply coffers"},
+	"cache": {"tags": ["optional", "secret"], "difficulty": 0, "landmark": "Reliquary"},
+	"hoist": {"tags": ["required"], "difficulty": 2, "landmark": "Hanging weights"},
+	"crossing": {"tags": ["required", "junction"], "difficulty": 1, "landmark": "Four arches"},
+	"ward": {"tags": ["optional", "shortcut"], "difficulty": 1, "landmark": "Sentry bench"},
+}
 
 static func resolve(seed: int) -> Array[Dictionary]:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed
 	var result: Array[Dictionary] = []
 	var entry := 4.0
-	for template: Dictionary in TEMPLATES:
-		var room := template.duplicate()
+	for i in LEGACY_ROOM_COUNT:
+		var room := _room(TEMPLATES[i].id)
 		room.entry_z = entry
 		room.exit_z = entry - room.size.z
 		room.center_z = (room.entry_z + room.exit_z) / 2.0
@@ -28,3 +49,41 @@ static func resolve(seed: int) -> Array[Dictionary]:
 		result.append(room)
 		entry = room.exit_z
 	return result
+
+# North and south sockets follow the authored center aisle. Side openings
+# are reserved in the templates that support transverse traffic.
+static func accepts_socket(id: String, index: int) -> bool:
+	match id:
+		"hearth", "cache":
+			return index == 0 if id == "hearth" else index == 2
+		"cistern":
+			return index in [0, 2]
+		"watch_post":
+			return index != 0
+		_:
+			return true
+
+static func has_template(id: String) -> bool:
+	return not template(id).is_empty()
+
+static func template(id: String) -> Dictionary:
+	for entry: Dictionary in TEMPLATES:
+		if entry.id == id:
+			return entry
+	return {}
+
+static func room_at_origin(id: String, side: int) -> Dictionary:
+	var room := _room(id)
+	# Keep the sanctuary's existing origin and exact spawn.
+	room.center_z = -2.5 if id == "hearth" else 0.0
+	room.entry_z = room.center_z + room.size.z * 0.5
+	room.exit_z = room.center_z - room.size.z * 0.5
+	room.detail_side = side
+	return room
+
+static func _room(id: String) -> Dictionary:
+	var room := template(id).duplicate()
+	room.merge(DETAILS[id].duplicate(true))
+	room.region = "Last Hearth" if id == "hearth" else "Forgotten Barracks"
+	room.floor_y = 0.0
+	return room

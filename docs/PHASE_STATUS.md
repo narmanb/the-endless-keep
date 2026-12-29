@@ -8,7 +8,8 @@
 | 3. Dungeon generation and navigation | Complete | Seeded graph, key-dependent route, shortcut, hidden reliquary, automap and checkpoint compatibility. |
 | 4. Combat and creatures | Complete | Melee, guard, dodge, bolts and draughts, three creature archetypes, the Warden, a floor trap and recovery. |
 | 5. Sanctuary, inventory and progression | Complete | Last Hearth services, loot, equipment, rescue, gateways and checkpoint recovery. |
-| 6. Content production and atmosphere | Next | Astra 6.3 High. |
-| 7–9 | Pending | See [master plan](MASTER_PLAN.md). |
+| 6. Content production and atmosphere | First-region gate complete | Twelve Barracks rooms, belfry puzzle, secrets, Watch Post arena and ambience. Drowned Cathedral and Infinite Archive are playable three-room prototypes. |
+| 7. Dungeon laws and safe variation | Next | Sol 6.2 High. |
+| 8–9 | Pending | See [master plan](MASTER_PLAN.md). |
 
 See [generation and navigation](GENERATION.md) for route and validation details. Real Android touch, handheld performance, Windows testing and exports remain pending.

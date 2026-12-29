@@ -10,7 +10,7 @@ const TEMPLATES := [
 	{"id": "gatehouse", "name": "Gatehouse", "size": Vector3(5, 3.7, 8), "tone": "ash", "dress": "piers"},
 	{"id": "armory", "name": "Empty Armory", "size": Vector3(9, 4.5, 11), "tone": "bronze", "dress": "benches"},
 	{"id": "cells", "name": "Collapsed Cells", "size": Vector3(7.5, 3.5, 10), "tone": "ash", "dress": "cells"},
-	{"id": "cistern", "name": "Dry Cistern", "size": Vector3(10, 5.4, 12), "tone": "slate", "dress": "basins"},
+	{"id": "cistern", "name": "Dry Cistern", "size": Vector3(12, 10.5, 12), "tone": "slate", "dress": "basins"},
 	{"id": "watch_post", "name": "Watch Post", "size": Vector3(7, 4, 9), "tone": "bronze", "dress": "watch"},
 ]
 

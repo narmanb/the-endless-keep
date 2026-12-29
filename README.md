@@ -1,6 +1,6 @@
 # The Endless Keep
 
-An original first-person dark-fantasy dungeon crawler built in Godot 4. The Phase 1 build connects the Last Hearth sanctuary to five greybox rooms in the Forgotten Barracks.
+An original first-person dark-fantasy dungeon crawler built in Godot 4. Explore Last Hearth and five linked rooms in the Forgotten Barracks. The [visual guide](docs/ART_BIBLE.md) compares the three Phase 2 sample spaces at 180p and 360p.
 
 Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and retrieve the Oath Token at the Watch Post. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected token, and open gate.
 
@@ -23,6 +23,6 @@ Run the smoke scene from the project directory.
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
 ```
 
-For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed changes greybox dressing placement. The room order is authored.
+For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed changes room dressing. The room order is authored.
 
 See [phase status](docs/PHASE_STATUS.md) and [handoff](docs/HANDOFF.md) for the implementation gate and platform verification.

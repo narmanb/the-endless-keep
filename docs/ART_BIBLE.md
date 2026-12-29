@@ -1,16 +1,71 @@
-# Art bible
+# The Endless Keep · Visual foundation
 
-Target reference is **Painted · Close Grain · Native 180p · Ground Original** in [The Unwritten Path v0.13](https://github.com/narmanb/the-unwritten-path/tree/71c3752ba4019ed105fc6db8639972906f2d3c63). It uses world-attached brush detail at low internal resolution, with independently rendered UI. Compare the donor in motion as well as stills in Phase 2.
+The player's first sight of the order is its broken sun. Find it in gold on the gate, on the candle shrine and on the Oath Token. Its missing rays echo the broken wheel in the cistern. Keep the tallest landmark visible from the approach. Near a doorway, let the warm fixtures outline the opening and carry the player's eye to a cooler space beyond.
 
-The current build is greybox. It uses nearest 180p by default, a clean UI overlay, warm hearth and lantern markers, and cool slate in the cistern. Stone has plain colors and shared roughness. Basic walls, doors and columns establish player scale and readable routes. These values are starting measurements for the comparison.
+## Native 180p comparison
 
-| Phase 1 measurement | Value |
+These are world-buffer captures from Godot 4.7.2 running the Compatibility renderer on Linux with Mesa llvmpipe. The donor ran from a snapshot of [narmanb/the-unwritten-path at 71c3752](https://github.com/narmanb/the-unwritten-path/tree/71c3752ba4019ed105fc6db8639972906f2d3c63). Its live settings read Painted, Close Grain, Ground Original and 320 × 180. The receiver uses the same internal dimensions at 16∶9.
+
+| Woodland approach in The Unwritten Path | Castle approach in The Unwritten Path |
 | --- | --- |
-| Camera eye height and vertical FOV | 1.58 m, 76° |
-| Door socket | 2.4 m wide × 2.75 m high |
-| Palette | Hearth stone `#594d45`, slate `#39434d`, floor `#343237`, trim `#6e5c4d` |
-| Key practical colors | Warm `#ffbd7d`, cistern `#96bad8` |
-| World height presets | 180p, 360p, 540p, native window |
-| Stage for comparison | Last Hearth, Gatehouse, Dry Cistern |
+| ![Donor path and foreground strokes](captures/reference-path.png) | ![Donor stone and castle gate](captures/reference-castle.png) |
 
-Phase 2 establishes texture density, brush scale and edge treatment, arch and pillar profiles, light and shadow behavior, fog, material reuse, and creature art standards from actual captures.
+Walking toward the donor castle produced a sparkling pattern on the sunlit walls. The woodland path held larger, slanted strokes in the foreground, with bands of ochre and blue-black shade. In the Keep, individual marks sit inside larger blocks of stone. Mortar, chamfers and the facing of the arch stones carry the structure at distance. Near-field flecks fade by 11 m to keep distant ironwork visible. Nearest sampling still produces some movement in fine detail, particularly on oblique paving.
+
+## Playable samples
+
+Each pair uses the same player pose and seed 180013. Open a frame for the original pixel dimensions. Fire, dust and sparks advance between shots.
+
+| Space | 180p | 360p |
+| --- | --- | --- |
+| Last Hearth | ![Hearth at 180p](captures/hearth180.png) | ![Hearth at 360p](captures/hearth360.png) |
+| Gatehouse | ![Arches at 180p](captures/gatehouse180.png) | ![Arches at 360p](captures/gatehouse360.png) |
+| Dry Cistern | ![Cistern wheel at 180p](captures/cistern180.png) | ![Cistern wheel at 360p](captures/cistern360.png) |
+
+- **Last Hearth.** A low brazier and candle shrine flank the gate approach. The banner pair, towers, moon and gate crest survive at 180p. The iron straps, rivets, weeds and candle wicks gain definition at 360p.
+- **Gatehouse.** Three transverse stone ribs compress the 5 m passage. Staggered warm sconces light opposite sides. The dark gap under the far arch stays visible while walking. At 360p, the recessed joints and hanging links separate more clearly.
+- **Dry Cistern.** The 10.5 m chamber raises the eye from the empty basins to the suspended wheel. The missing spoke, broken pier, cold window and two warm exit lights establish direction. The smaller links and dust read best at 360p.
+
+The HUD remains on the root canvas. A thin dark rim separates the reticle from light paving. Outlined prompt text sits below the ray center. The 1152 × 648 capture shows the 180p world enlarged underneath the prompt.
+
+![Gate interaction at window resolution](captures/gate180-hud.png)
+
+## Surface and silhouette rules
+
+| Property | Working specification |
+| --- | --- |
+| Projection | 76° vertical field of view, 1.58 m eye height, 0.06–85 m camera range. A 2.4 m wide socket has a 2.75 m lintel. Decorative jamb and arch stones project inward near the edges. |
+| Paint | Eight 128² RGB tiles in one cached 512 × 256 atlas. Each uses six sRGB swatches. Three deterministic layers of slanted strokes have maximum lengths of 20, 9 and 4 texels. Timber and cloth grain run vertically. |
+| Scale | Ashlar and paving repeat every 4 m, 32 texels/m. A wall course is 0.5 m. Other finishes repeat every 1.8 m, about 71 texels/m. Sample the detail layer at 4.3× base frequency. |
+| Edges | Darken joints and chipped corners, accent two leading edges. Vary pier courses by a few percent. Build arches from 13 separate wedge faces with a projecting keystone. Break arches from the unsupported end. |
+| Color | Stone runs from violet charcoal `#25243a` to bone `#d6c8aa`. Iron starts at `#101323`, worn brass peaks at `#ffe7a7`, crimson cloth uses `#92203a` for its lower midtone. Use `#ffbc58` for the order's symbol. |
+| Response | Unshaded surface shader with authored face lighting. Atlas and world use nearest sampling. Secondary pigment fades from 2–11 m. Compress bright values above 0.68 to retain warm detail. |
+| Batching | Commit one indexed opaque mesh per room. Keep the interactive gate, shrines and token separate. Collision uses boxes for playable masses. Foliage and small debris are visual detail. |
+
+## Light and atmosphere
+
+RGB values below are artistic multipliers in the Compatibility shader. Each room supplies up to four local light positions. The lighting falls off as the square of the remaining fraction of the radius. Warm light uses (2.06, 1.16, 0.41), cold light (0.56, 1.13, 1.53). The brazier reaches 6.5 m. Gatehouse sconces reach 3.8 and 4.8 m. The cistern uses 9.5 and 6.1 m cold pools and two 5.4 m sconces.
+
+| Surface setting | Last Hearth | Gatehouse | Dry Cistern |
+| --- | --- | --- | --- |
+| Ambient RGB | 0.43, 0.49, 0.73 | 0.28, 0.29, 0.46 | 0.27, 0.38, 0.52 |
+| Haze RGB | 0.36, 0.32, 0.49 | 0.145, 0.133, 0.23 | 0.1, 0.23, 0.31 |
+
+- Distance haze rises from 2.5 to 26 m and caps at 87%. Keep the silhouette of the path traceable through the haze.
+- Each room bakes a 96² single-channel contact mask from solid footprints with about 0.68 m of falloff. Wall feet darken within 0.48 m. The mask approximates contact shadows. Light can reach behind props within a room.
+- Flames and additive sparks animate at 12 steps/s. Warm intensity varies by 3.4%. Fade fire sprites from 13 to 24 m. Dust moves in five translucent shafts at the cistern window. The cloud and moon shader runs on a distant dome. The scene uses zero dynamic shadow maps and zero full-screen post passes.
+- World resolution defaults to 180p. Settings cycle through 360p, 540p and native. Preserve aspect ratio and cap height at the window height. Keep text and touch targets on the window canvas.
+
+## Creature standard for Phase 4
+
+Start with low-poly silhouettes and small, palette-limited brush textures. Match 71 texels/m on armor and cloth. Use broad shoulder and helmet profiles to separate armored guards from low, asymmetric scavengers. Test the outer contour against the darkest gate bay and the brightest cistern window at 180p. Reserve one high-value accent for the attacking limb or weapon. Block poses at 12 steps/s and keep root motion, collision, aiming and hit windows at the physics rate. Test anticipation, strike and recovery in the same lighting as the player. Creature implementation and timing validation belong to the combat phase.
+
+## Reproduce
+
+Run from the project root on a graphical display with the Compatibility renderer.
+
+```sh
+godot --path . --fixed-fps 60 --resolution 1152x648 --script res://tests/gallery.gd
+```
+
+The script uses an isolated save under `user://gallery/`, logs its absolute path, checks both internal heights and the HUD target, opens the gate and writes world and HUD PNGs. The gallery uses the actual player camera. Compare movement in play by walking from the shrine to the gate, then down the center aisle and through the cistern. Tilt up toward the hanging wheel on entry.

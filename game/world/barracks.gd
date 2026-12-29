@@ -4,48 +4,51 @@ signal interacted(kind: String, id: String)
 
 const Layout = preload("res://game/world/barracks_layout.gd")
 const Fixture = preload("res://game/world/fixture.gd")
+const Kit = preload("res://game/art/keep_kit.gd")
+const Paint = preload("res://game/art/pigments.gd")
+const SKY = preload("res://game/art/twilight.gdshader")
 const ITEM_ID := "barracks_oath_token"
 
 var rooms: Array[Dictionary]
 var fixtures := {}
 var spawns := {}
-var materials := {}
 
 func build(state: Dictionary) -> void:
 	rooms = Layout.resolve(int(state.seed))
-	materials = {
-		"hearth": _material(Color("#594d45")),
-		"ash": _material(Color("#42444a")),
-		"bronze": _material(Color("#4f4640")),
-		"slate": _material(Color("#39434d")),
-		"floor": _material(Color("#343237")),
-		"metal": _material(Color("#312b2d")),
-		"trim": _material(Color("#6e5c4d")),
-		"ember": _material(Color("#dc8b44"), 1.8),
-		"token": _material(Color("#b4aa76"), 0.9),
-	}
+	# The illustrated sky supplies no image-based lighting. Draw a distant
+	# dome so the Compatibility renderer can skip radiance cubemap generation.
+	var dome := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.height = 150.0
+	sphere.radius = 75.0
+	var sky_paint := ShaderMaterial.new()
+	sky_paint.shader = SKY
+	sphere.material = sky_paint
+	dome.mesh = sphere
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dome)
 
-	var environment_node := WorldEnvironment.new()
-	var ambiance := Environment.new()
-	ambiance.background_mode = Environment.BG_COLOR
-	ambiance.background_color = Color("#282633")
-	ambiance.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ambiance.ambient_light_color = Color("#beb1bb")
-	ambiance.ambient_light_energy = 0.47
-	ambiance.fog_enabled = true
-	ambiance.fog_light_color = Color("#4a4250")
-	ambiance.fog_density = 0.024
-	environment_node.environment = ambiance
-	add_child(environment_node)
-
-	for index in rooms.size():
-		var room := rooms[index]
-		_shell(room, index == 0, index == rooms.size() - 1)
-		_dress(room)
-		if index > 0:
-			var previous_size: Vector3 = rooms[index - 1].size
-			_portal(room.entry_z, maxf(room.size.x, previous_size.x), maxf(room.size.y, previous_size.y))
-	_build_interactions(state)
+	for room in rooms:
+		var group := Node3D.new()
+		group.name = room.id
+		add_child(group)
+		var kit := Kit.new(group, room, int(state.seed) ^ room.id.hash())
+		_shell(kit, room)
+		match room.dress:
+			"courtyard":
+				_courtyard(kit, room)
+			"piers":
+				_gatehouse(kit, room)
+			"basins":
+				_cistern(kit, room)
+			"benches", "cells", "watch":
+				_quarters(kit, room)
+		kit.bake_lights()
+		kit.finish(group)
+		if room.id == "hearth":
+			_hearth_fixtures(kit, room, state)
+		elif room.id == "watch_post":
+			_watch_fixtures(kit, room, state)
 
 func room_name(at_z: float) -> String:
 	for room: Dictionary in rooms:
@@ -53,104 +56,219 @@ func room_name(at_z: float) -> String:
 			return room.name
 	return rooms[0].name
 
-func _shell(room: Dictionary, first: bool, last: bool) -> void:
+func _shell(kit: Kit, room: Dictionary) -> void:
 	var size: Vector3 = room.size
 	var z: float = room.center_z
-	var wall: Material = materials[room.tone]
-	_box(Vector3(0, -0.2, z), Vector3(size.x + 0.6, 0.4, size.z), materials.floor)
-	if not first:
-		_box(Vector3(0, size.y + 0.15, z), Vector3(size.x + 0.6, 0.3, size.z), wall)
+	var courtyard: bool = room.id == "hearth"
+	var height := 4.1 if courtyard else size.y
+	kit.block(Vector3(0, -0.2, z), Vector3(size.x + 0.6, 0.4, size.z), Paint.PAVING)
+	if not courtyard:
+		kit.block(Vector3(0, height + 0.16, z), Vector3(size.x, 0.32, size.z), Paint.ASHLAR, Color("858595"))
 	for side in [-1, 1]:
 		var x: float = side * (size.x * 0.5 + 0.15)
-		_box(Vector3(x, size.y * 0.5, z), Vector3(0.3, size.y, size.z), wall)
-		_box(Vector3(x - side * 0.19, 0.18, z), Vector3(0.32, 0.36, size.z), materials.trim, false)
-	if first:
-		_box(Vector3(0, size.y * 0.5, room.entry_z), Vector3(size.x + 0.6, size.y, 0.4), wall)
-	if last:
-		_box(Vector3(0, size.y * 0.5, room.exit_z), Vector3(size.x + 0.6, size.y, 0.4), wall)
+		kit.block(Vector3(x, height / 2, z), Vector3(0.3, height, size.z), Paint.ASHLAR)
+		kit.box(Vector3(x - side * 0.19, 0.17, z), Vector3(0.32, 0.34, size.z), Paint.ROCK)
+		kit.box(Vector3(x - side * 0.18, height - 0.15, z), Vector3(0.38, 0.3, size.z), Paint.ROCK)
+		var end_z: float = room.entry_z if side == 1 else room.exit_z
+		if (courtyard and side == 1) or (room.id == "watch_post" and side == -1):
+			kit.block(Vector3(0, height / 2, end_z), Vector3(size.x, height, 0.32), Paint.ASHLAR)
+		else:
+			_portal(kit, end_z, side, size.x, height if not courtyard else 5.1)
 
-func _portal(z: float, width: float, height: float) -> void:
-	var half_gap := Layout.PASSAGE_WIDTH * 0.5
-	var wing := width * 0.5 + 0.3 - half_gap
-	for side in [-1, 1]:
-		_box(Vector3(side * (half_gap + wing * 0.5), height * 0.5, z),
-			Vector3(wing, height, 0.34), materials.ash)
-		_box(Vector3(side * (half_gap + 0.14), Layout.PASSAGE_HEIGHT * 0.5, z),
-			Vector3(0.28, Layout.PASSAGE_HEIGHT, 0.64), materials.trim, false)
-	_box(Vector3(0, Layout.PASSAGE_HEIGHT + (height - Layout.PASSAGE_HEIGHT) * 0.5, z),
-		Vector3(Layout.PASSAGE_WIDTH, height - Layout.PASSAGE_HEIGHT, 0.36), materials.ash)
-	_box(Vector3(0, Layout.PASSAGE_HEIGHT + 0.1, z),
-		Vector3(Layout.PASSAGE_WIDTH + 0.56, 0.2, 0.62), materials.trim, false)
+# Each room owns the inward-facing half of its end walls and frame.
+func _portal(kit: Kit, boundary: float, side: int, width: float, height: float) -> void:
+	var gap := Layout.PASSAGE_WIDTH / 2
+	var lintel := Layout.PASSAGE_HEIGHT
+	var wing := (width - Layout.PASSAGE_WIDTH) * 0.5
+	var z := boundary - side * 0.095
+	for sign_x in [-1, 1]:
+		kit.block(Vector3(sign_x * (gap + wing / 2), height / 2, z), Vector3(wing, height, 0.19), Paint.ASHLAR)
+		kit.pier(Vector3(sign_x * (gap + 0.17), 0, z - side * 0.19), 0.35, 2.08)
+	kit.block(Vector3(0, (lintel + height) / 2, z), Vector3(gap * 2, height - lintel, 0.19), Paint.ASHLAR)
+	kit.arch(Vector3(0, 2.08, z - side * 0.19), gap, 0.33, 0.39, 0.64)
+	kit.box(Vector3(0, lintel + 0.09, z - side * 0.02), Vector3(2.42, 0.18, 0.21), Paint.IRON)
 
-func _dress(room: Dictionary) -> void:
+func _courtyard(kit: Kit, room: Dictionary) -> void:
+	var end: float = room.exit_z
+	kit.material.set_shader_parameter("haze", Vector3(0.36, 0.32, 0.49))
+	kit.light(Vector3(3, 6.8, -4), -7.5)
+	kit.brazier(Vector3(-2.07, 0, -2.65))
+	kit.shadow(Vector3(0.96, 0, room.center_z + 1), Vector3(0.75, 1, 0.65))
+	kit.bench(Vector3(-4.8, 0, -2.4), 3.1)
+	kit.coffer(Vector3(-4.82, 0.84, -3.1), 0.78)
+	kit.steps(Vector3(4.4, 0, end + 2.0), 2.4, 5)
+	kit.pier(Vector3(4.4, 0, end + 0.51), 1.15, 3.7, true)
+	kit.rubble(Vector3(4.35, 0, end + 2.35), Vector2(1.13, 0.43), 23)
+	for s in [-1, 1]:
+		kit.sconce(Vector3(s * 1.97, 1.81, end + 0.23), Vector3.BACK, 5.6)
+		kit.pier(Vector3(s * 2.69, 0, end + 0.47), 0.83, 5.92)
+		kit.banner(Vector3(s * 2.69, 4.87, end + 0.98), 1.11, 3.5)
+		for i in 7:
+			kit.box(Vector3(s * 6.0, 4.52, end + i * 2.0 + 0.4), Vector3(0.65, 0.88, 0.94), Paint.ASHLAR)
+		for i in 3:
+			kit.pier(Vector3(s * 5.71, 0, end + 2.8 + i * 3.96), 0.72, 4.42)
+		for i in 3:
+			kit.box(Vector3(s * (0.91 + i * 1.98), 5.52, end + 0.06), Vector3(0.88, 0.91, 0.54), Paint.ROCK)
+		kit.vines(Vector3(s * 4.8, 4.95, end + 0.25), 0.94, 2.46)
+		kit.rubble(Vector3(s * 5.28, 0, -1), Vector2(0.4, 4.4), 21)
+		kit.weeds(Vector3(s * 3.1, 0, end + 1.1), Vector2(0.89, 0.71), 25)
+		kit.weeds(Vector3(s * 4.0, 0, -2.15), Vector2(0.55, 2.3), 22)
+		kit.weeds(Vector3(s * 1.12, 0, -4.7), Vector2(0.22, 1.1), 8)
+	kit.crest(Vector3(0, 4.14, end + 0.26), 0.65, 0.58)
+	kit.box(Vector3(0, 5.06, end + 0.1), Vector3(12.1, 0.18, 0.49), Paint.ROCK)
+	for tower: Vector3 in [Vector3(-7, 14, -15), Vector3(-3, 10, -23),
+			Vector3(12, 14, -19), Vector3(8, 9, -14), Vector3(-12, 11, -8)]:
+		_tower(kit, tower)
+
+func _tower(kit: Kit, top: Vector3) -> void:
+	var shade := Color("717185")
+	kit.box(top - Vector3.UP * (top.y - 4.8) / 2, Vector3(3.7, top.y - 4.8, 3.7), Paint.ASHLAR, shade)
+	if top.y >= 13:
+		kit.box(top + Vector3.UP * 1.77, Vector3(0.095, 4.12, 0.095), Paint.IRON)
+		for i in 8:
+			var dy := sin(i * 0.97) * 0.11
+			kit.box(top + Vector3(-0.16 - i * 0.31, 3.27 + dy, 0), Vector3(0.32, 0.91 - i * 0.098, 0.043), Paint.CLOTH)
+	kit.box(top, Vector3(4.22, 0.45, 4.22), Paint.ROCK, shade)
+	for i in 3:
+		for side in [-1, 1]:
+			kit.box(top + Vector3((i - 1) * 1.77, 0.54, side * 1.77), Vector3(0.81, 1.05, 0.79), Paint.ROCK, shade)
+			if i == 1:
+				kit.box(top + Vector3(side * 1.77, 0.54, 0), Vector3(0.79, 1.05, 0.8), Paint.ROCK, shade)
+			if top.y - 1.55 - i * 2.5 < 5.4:
+				continue
+			kit.box(top + Vector3(side * 0.68, -1.55 - i * 2.5, 1.86),
+					Vector3(0.23, 0.87, 0.06), Paint.BRASS, Kit.GOLD, 0, 0.84)
+
+func _gatehouse(kit: Kit, room: Dictionary) -> void:
+	var z: float = room.center_z
+	for i in [-1, 0, 1]:
+		var rib: float = z + i * 2.65
+		for s in [-1, 1]:
+			kit.pier(Vector3(s * 1.99, 0, rib), 0.63, 2.11)
+			kit.box(Vector3(s * 1.4, 0.013, rib), Vector3(0.19, 0.03, 2.65), Paint.ROCK)
+		kit.arch(Vector3(0, 2.11, rib), 1.68, 0.51, 0.63, 0.79)
+	kit.sconce(Vector3(-1.66, 1.54, z + 2.65), Vector3.RIGHT, 3.8)
+	kit.sconce(Vector3(1.66, 1.51, z), Vector3.LEFT, 4.8)
+	kit.light(Vector3(0, 2.6, z - 3.8), -4.6)
+	kit.chain(Vector3(-0.89, 3.7, z - 2.38), 1.35)
+	kit.chain(Vector3(-1.27, 3.7, z - 2.38), 1.99)
+	kit.rubble(Vector3(room.detail_side * 1.91, 0, z - 1.4), Vector2(0.43, 1.2), 21)
+
+func _cistern(kit: Kit, room: Dictionary) -> void:
+	var z: float = room.center_z
+	var end: float = room.exit_z
+	kit.material.set_shader_parameter("haze", Vector3(0.1, 0.23, 0.31))
+	kit.light(Vector3(-1.2, 4.5, z - 2.3), -9.5)
+	kit.light(Vector3(0, 7.6, end + 0.9), -6.1)
+	for s in [-1, 1]:
+		kit.sconce(Vector3(s * 1.94, 1.79, end + 0.26), Vector3.BACK, 5.4)
+		var x: float = s * 3.54
+		kit.block(Vector3(x, 0.14, z), Vector3(3.33, 0.28, 6.0), Paint.PAVING, Color("47465e"))
+		for dx in [-1.57, 1.57]:
+			kit.block(Vector3(x + dx, 0.32, z), Vector3(0.27, 0.64, 6.0), Paint.ROCK)
+		for dz in [-2.94, 2.94]:
+			kit.block(Vector3(x, 0.32, z + dz), Vector3(3.4, 0.64, 0.27), Paint.ROCK)
+		kit.rubble(Vector3(x, 0.28, z), Vector2(1.42, 2.7), 60)
+		for i in [-1, 0, 1]:
+			var broken: bool = s == 1 and i == 0
+			var base := 0.28 if i == 0 else 0.0
+			kit.pier(Vector3(s * 2.7, base, z + 3.85 * i), 0.91, 2.15 if broken else 6.34 - base, broken)
+			if i < 1:
+				# Only the half attached to a standing pier survives the collapse.
+				var start := 9 if s == 1 and i == -1 else 0
+				var stop := 4 if s == 1 and i == 0 else 13
+				kit.arch(Vector3(s * 2.7, 6.34, z + 3.85 * (i + 0.5)), 1.87, 0.43, 0.9, 1.34, true, start, stop)
+		kit.vines(Vector3(s * 1.9, 8.52, end + 0.32), 0.74, 3.3)
+		kit.chain(Vector3(s * 1.51, 10.5, z - 1.03), 5.6)
+		for i in 3:
+			kit.chain(Vector3(s * (2.03 + 0.33 * i), 10.5, z + 2.1), kit.rng.randf_range(3.8, 7.6))
+		kit.vines(Vector3(s * 2.72, 6.48, z + 4.46), 0.47, 2.81)
+		kit.weeds(Vector3(s * 2.84, 0.28, z), Vector2(0.63, 2.12), 27)
+		kit.pier(Vector3(s * 5.5, 0, z), 0.8, 8.72)
+		kit.rubble(Vector3(s * 1.62, 0, z + 1.83), Vector2(0.31, 2.78), 38)
+	for i in [-1, 0, 1]:
+		if i != 0:
+			kit.arch(Vector3(0, 6.34, z + 3.85 * i), 2.61, 0.7, 0.99, 1.34)
+		else:
+			kit.arch(Vector3(0, 6.34, z), 2.61, 0.7, 0.99, 1.34, false, 9)
+	# The old lifting wheel hangs between two chains with a missing spoke.
+	var axle := Vector3(0, 4.94, z - 1.03)
+	for i in 24:
+		var angle := TAU * i / 24.0
+		var spoke := Vector3.RIGHT.rotated(Vector3.BACK, angle)
+		kit.box(axle + spoke * 1.51, Vector3(0.18, 0.41, 0.23), Paint.BRASS, Color("c8834e"), angle, 0.33)
+		if i % 3 == 0 and i != 15:
+			kit.box(axle + spoke * 0.76, Vector3(1.47, 0.11, 0.13), Paint.IRON, Color.WHITE, angle)
+	kit.crest(axle + Vector3.BACK * 0.15, 0.43, 0.84)
+	kit.moonbeams(Vector3(0, 6.8, end + 0.36))
+	for i in range(-2, 3):
+		var height := 3.45 - absf(i) * 0.61
+		var p := Vector3(i * 0.67, 5.12 + height * 0.5, end + 0.23)
+		kit.box(p, Vector3(0.61, height, 0.11), Paint.IRON)
+		kit.box(p + Vector3.BACK * 0.063, Vector3(0.44, height - 0.38, 0.03), Paint.ROCK, Color("98ebff"), 0, 0.92)
+	kit.arch(Vector3(0, 6.13, end + 0.32), 1.91, 0.43, 0.34, 1.52)
+
+func _quarters(kit: Kit, room: Dictionary) -> void:
 	var z: float = room.center_z
 	var side: float = room.detail_side
-	var light_color := Color("#ffbd7d") if room.tone != "slate" else Color("#96bad8")
-	_lantern(Vector3(side * (room.size.x * 0.5 - 0.38), 2.3, z + 1.3), light_color)
+	for s in [-1, 1]:
+		var wall_x: float = s * room.size.x * 0.5
+		kit.sconce(Vector3(wall_x, 1.71, z + side * s * 1.68), Vector3.LEFT * s, 6.35)
+		kit.box(Vector3(0, room.size.y - 0.12, z + 2 * s), Vector3(room.size.x, 0.29, 0.29), Paint.WOOD)
 	match room.dress:
-		"courtyard":
-			_box(Vector3(-3.4, 0.32, z), Vector3(2.0, 0.64, 2.0), materials.trim)
-			_box(Vector3(-3.4, 0.71, z), Vector3(0.74, 0.16, 0.74), materials.ember, false)
-			_light(Vector3(-3.4, 1.1, z), Color("#ff9e61"), 10.0, 2.4)
-			for x in [-4.85, 4.85]:
-				_box(Vector3(x, 2.4, z - 4), Vector3(0.8, 4.8, 0.9), materials.trim)
-		"piers":
-			for x in [-1.85, 1.85]:
-				_box(Vector3(x, 1.65, z - 0.8), Vector3(0.46, 3.3, 0.62), materials.trim)
 		"benches":
-			for x in [-3.2, 3.2]:
-				_box(Vector3(x, 0.42, z - 0.4), Vector3(0.76, 0.84, 4.1), materials.trim)
-				_box(Vector3(x, 1.0, z - 1.4), Vector3(0.53, 0.3, 0.8), materials.metal)
+			for s in [-1, 1]:
+				kit.bench(Vector3(3.2 * s, 0, z), 4.1)
+				kit.coffer(Vector3(3.2 * s, 0.84, z - side), 0.7)
+				kit.banner(Vector3(s * 2.48, 3.67, room.exit_z + 0.31), 1.4, 2.75)
 		"cells":
 			for index in 9:
-				_box(Vector3(2.05, 1.2, z + 2.8 - index * 0.7),
-					Vector3(0.11, 2.4, 0.11), materials.metal)
-			_box(Vector3(2.05, 2.5, z), Vector3(0.22, 0.2, 6.2), materials.trim, false)
-			_box(Vector3(-2.85, 0.42, z - side), Vector3(0.8, 0.84, 1.5), materials.ash)
-		"basins":
-			for x in [-3.1, 3.1]:
-				_box(Vector3(x, 0.24, z), Vector3(2.1, 0.48, 4.8), materials.metal)
-				for offset in [-0.93, 0.93]:
-					_box(Vector3(x + offset, 0.52, z), Vector3(0.24, 0.4, 4.8), materials.trim)
+				kit.block(Vector3(2.05, 1.2, z + 2.8 - index * 0.7), Vector3(0.11, 2.4, 0.11), Paint.IRON)
+			kit.box(Vector3(2.05, 2.5, z), Vector3(0.22, 0.2, 6.2), Paint.WOOD)
+			kit.pier(Vector3(-2.85, 0, z - side), 0.8, 1.52, true)
+			kit.rubble(Vector3(-2.61, 0, z), Vector2(1.02, 3.4), 58)
 		"watch":
-			_box(Vector3(-2.45, 0.38, z - 1.1), Vector3(1.2, 0.76, 2.6), materials.trim)
-			_box(Vector3(2.45, 0.55, z - 2.0), Vector3(1.1, 1.1, 1.45), materials.metal)
+			kit.bench(Vector3(-2.45, 0, z - 1.1), 2.6)
+			kit.coffer(Vector3(2.48, 0, z - 2.42), 1.1)
+			kit.solid(Vector3(2.48, 0.45, z - 2.42), Vector3(1.32, 0.91, 0.94))
+			kit.banner(Vector3(0, 3.82, room.exit_z + 0.28), 1.9, 3.42)
+			kit.light(Vector3(0, 2.6, z - 1.6), -4.2)
+			kit.pier(Vector3(0, 0, z - 1.45), 0.62, 1.0)
 
-func _build_interactions(state: Dictionary) -> void:
-	var hearth: Dictionary = rooms[0]
-	var watch: Dictionary = rooms.back()
+func _hearth_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	spawns.hearth = Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 1.0))
-	spawns.watch_post = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, watch.center_z))
-	var hearth_stone := _fixture("hearth", "checkpoint", "Rest and save at the Last Hearth",
-		Vector3(0.96, 0.82, hearth.center_z + 1.0), Vector3(0.73, 1.64, 0.62), materials.trim)
-	_marker("LAST HEARTH", hearth_stone.position + Vector3(0, 1.15, 0.34))
-	var gate := _fixture("barracks_gate", "door", "Raise the Barracks gate",
-		Vector3(0, 1.3, hearth.exit_z), Vector3(2.22, 2.6, 0.22), materials.metal)
-	for x in [-0.76, -0.38, 0, 0.38, 0.76]:
-		_mesh(gate, Vector3(x, 0, 0.15), Vector3(0.12, 2.48, 0.11), materials.trim)
-	_marker("FORGOTTEN BARRACKS", Vector3(0, 2.9, hearth.exit_z + 0.33))
-	_marker("LAST HEARTH", Vector3(0, 2.9, hearth.exit_z - 0.33))
+	kit.shrine()
+	_fixture(kit,"hearth", "checkpoint", "Rest and save at the Last Hearth",
+		Vector3(0.96, 0.82, room.center_z + 1), Vector3(0.73, 1.64, 0.62))
+	kit.gate()
+	var gate := _fixture(kit,"barracks_gate", "door", "Raise the Barracks gate",
+		Vector3(0, 1.3, room.exit_z), Vector3(2.22, 2.6, 0.22))
 	if state.doors.has("barracks_gate"):
 		gate.consume()
 
-	var token_z: float = watch.center_z - 1.45
-	_box(Vector3(0, 0.5, token_z), Vector3(0.68, 1.0, 0.68), materials.trim)
-	var token := _fixture(ITEM_ID, "item", "Take the Oath Token",
-		Vector3(0, 1.35, token_z), Vector3(0.42, 0.65, 0.36), materials.token)
+func _watch_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
+	spawns.watch_post = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, room.center_z))
+	kit.crest(Vector3.ZERO, 0.22, 1.0)
+	var token := _fixture(kit, ITEM_ID,"item", "Take the Oath Token",
+		Vector3(0, 1.35, room.center_z - 1.45), Vector3(0.46, 0.65, 0.36))
 	if state.items.has(ITEM_ID):
 		token.consume()
-	var beacon := _fixture("watch_post", "checkpoint", "Save at the Watch Post",
-		Vector3(1.85, 0.86, watch.center_z - 0.8), Vector3(0.63, 1.72, 0.7), materials.trim)
-	_marker("WATCH POST", beacon.position + Vector3(0, 1.17, 0.36))
+	kit.shrine()
+	_fixture(kit,"watch_post", "checkpoint", "Save at the Watch Post",
+		Vector3(1.85, 0.86, room.center_z - 0.8), Vector3(0.7, 1.72, 0.7))
 
-func _fixture(id: String, kind: String, label: String, point: Vector3, size: Vector3, material: Material) -> Fixture:
+func _fixture(kit: Kit, id: String, kind: String, label: String, point: Vector3, size: Vector3) -> Fixture:
 	var fixture := Fixture.new()
 	fixture.id = id
 	fixture.kind = kind
 	fixture.caption = label
 	fixture.position = point
-	_attach_collision(fixture, size)
-	_mesh(fixture, Vector3.ZERO, size, material)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	fixture.add_child(collider)
+	kit.finish(fixture)
 	fixture.used.connect(_fixture_used)
 	add_child(fixture)
 	fixtures[id] = fixture
@@ -163,62 +281,3 @@ func _fixture_used(fixture: Fixture) -> void:
 		"item":
 			fixture.consume()
 	interacted.emit(fixture.kind, fixture.id)
-
-func _box(point: Vector3, size: Vector3, material: Material, solid := true) -> void:
-	if solid:
-		var body := StaticBody3D.new()
-		body.position = point
-		_attach_collision(body, size)
-		_mesh(body, Vector3.ZERO, size, material)
-		add_child(body)
-	else:
-		_mesh(self, point, size, material)
-
-func _attach_collision(body: StaticBody3D, size: Vector3) -> void:
-	var collider := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collider.shape = shape
-	body.add_child(collider)
-
-func _mesh(parent: Node3D, point: Vector3, size: Vector3, material: Material) -> void:
-	var instance := MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	cube.size = size
-	instance.mesh = cube
-	instance.position = point
-	instance.material_override = material
-	parent.add_child(instance)
-
-func _marker(title: String, point: Vector3) -> void:
-	var marker := Label3D.new()
-	marker.text = title
-	marker.font_size = 40
-	marker.pixel_size = 0.009
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	marker.modulate = Color("#edc394")
-	marker.position = point
-	add_child(marker)
-
-func _lantern(point: Vector3, color: Color) -> void:
-	_box(point, Vector3(0.18, 0.34, 0.19), materials.ember, false)
-	_light(point + Vector3(0, -0.16, 0), color, 8.5, 1.85)
-
-func _light(point: Vector3, color: Color, reach: float, energy: float) -> void:
-	var light := OmniLight3D.new()
-	light.position = point
-	light.light_color = color
-	light.light_energy = energy
-	light.omni_range = reach
-	light.omni_attenuation = 1.4
-	add_child(light)
-
-func _material(color: Color, emission := 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.96
-	if emission > 0:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = emission
-	return material

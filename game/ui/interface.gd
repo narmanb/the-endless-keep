@@ -178,11 +178,17 @@ func _build_hud() -> void:
 	item_label = _hud_text(PRESET_TOP_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
 	item_label.position.y = 31
 	item_label.modulate = BRASS
-	var reticle := _hud_text(PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
-	reticle.text = "·"
-	reticle.add_theme_font_size_override("font_size", 26)
-	reticle.position -= Vector2(10, 16)
-	reticle.size.x = 20
+	# Anchor to the camera center even on devices with asymmetric safe areas.
+	var reticle := Panel.new()
+	reticle.mouse_filter = MOUSE_FILTER_IGNORE
+	reticle.add_theme_stylebox_override("panel", _style(PAPER, INK, 0))
+	add_child(reticle)
+	reticle.set_anchors_and_offsets_preset(PRESET_CENTER)
+	reticle.offset_left = -3
+	reticle.offset_top = -3
+	reticle.offset_right = 3
+	reticle.offset_bottom = 3
+	hud.visibility_changed.connect(func() -> void: reticle.visible = hud.visible)
 
 	prompt = _hud_text(PRESET_CENTER, HORIZONTAL_ALIGNMENT_CENTER)
 	prompt.offset_left = -250
@@ -255,6 +261,8 @@ func _hud_text(anchor: int, alignment: int) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = alignment
 	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_outline_color", Color("#17121be6"))
+	label.add_theme_constant_override("outline_size", 5)
 	label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	label.add_theme_constant_override("shadow_offset_x", 2)
 	label.add_theme_constant_override("shadow_offset_y", 2)

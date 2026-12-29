@@ -4,7 +4,7 @@ An original first-person dark-fantasy dungeon crawler built in Godot 4. Enter th
 
 Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and find the Iron Key on a side path before retrieving the Oath Token at the Watch Post. The token opens a return shortcut. At the Four Arches, follow the hanging sun to the optional belfry and match the marks on the overhead beam for an enduring healing bonus. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected items, opened gates, and discovered map.
 
-After claiming the token, revisit Counterweight Hall to try two optional three-room prototypes, the Drowned Cathedral and the Infinite Archive. [Routes and puzzle guide](docs/GENERATION.md). Older saves keep their original layouts. New Game includes all 19 spaces and asks before replacing an existing checkpoint.
+After claiming the token, revisit Counterweight Hall to explore the Drowned Cathedral and Infinite Archive prototypes. New expeditions include the laws of Silence and Passage. Continue preserves the layout stored in your checkpoint. [Routes and puzzles](docs/GENERATION.md) · [Dungeon laws](docs/LAWS.md)
 
 | Action | Keyboard and mouse | Controller | Touch |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ After claiming the token, revisit Counterweight Hall to try two optional three-r
 | Light and heavy strike | Left click, right click or F | RB, RT | Tap or hold STRIKE |
 | Guard and dodge | Q, Space | LB, B | GUARD, DODGE |
 | Bolt and healing | R, H | X, D-pad Up | BOLT, HEAL |
+| Silence | G | D-pad Down | HUSH after learning |
 | Inventory | I | Pause menu | Pause menu |
 | Automap | M | Y | MAP |
 | Pause and resume | Esc | Start | PAUSE and Resume |

@@ -52,7 +52,7 @@ func build(state: Dictionary) -> void:
 		var kit := Kit.new(group, room, int(state.seed) ^ room.id.hash())
 		_shell(kit, room, room.sockets)
 		match room.dress:
-			"tidal", "shelves":
+			"tidal", "shelves", "vault":
 				Wings.furnish(kit, room)
 			"courtyard":
 				_courtyard(kit, room)
@@ -79,6 +79,8 @@ func build(state: Dictionary) -> void:
 			_watch_fixtures(kit, room, state)
 		if room.dress in ["tidal", "shelves"]:
 			Wings.install(self, kit, room, state)
+		if plan.version >= Expedition.VERSION:
+			Wings.install_law(self, kit, room, state)
 		if room.id == "ward":
 			Dressing.shield(kit, Vector3.ZERO, 0.55, true)
 			var cache := _fixture(kit, "sentry_pay", "item", "Search behind the scarred shield",
@@ -234,12 +236,21 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 	if gate.is_empty() or gate == "barracks_gate":
 		return
 	var label: String = {
+		Expedition.PASSAGE_GATE: "Read the sealed choir door",
 		"iron_gate": "Unlock the iron gate",
 		"return_gate": "Open the return shortcut",
 		"tide_gate": "Open the Drowned Cathedral with the Oath Token",
 		"hidden_cache": "Shift the loose masonry",
 	}[gate]
-	if gate == "hidden_cache":
+	var gate_z := 0.0
+	var kind := "door"
+	if gate == Expedition.PASSAGE_GATE:
+		Wings.paint_seal(kit)
+		kind = "passage"
+		gate_z = span / 2.0 - 0.24
+		if inventory.has(Expedition.PASSAGE):
+			label = "Invoke Passage · %d marks" % Expedition.PASSAGE_COST
+	elif gate == "hidden_cache":
 		kit.box(Vector3.ZERO, Vector3(2.38, 2.67, 0.26), Paint.ASHLAR)
 		for index in 6:
 			var chip := Vector3(-0.7 + index * 0.1, -0.6 + index * 0.19, 0.14)
@@ -247,8 +258,8 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 		kit.box(Vector3(-0.22, 0.34, 0.15), Vector3(0.1, 0.1, 0.02), Paint.BRASS, Kit.GOLD, PI / 4, 0.7)
 	else:
 		kit.gate()
-	var fixture := _fixture(kit, gate, "door", label,
-		Vector3(0, 1.32, 0), Vector3(2.39, 2.64, 0.26))
+	var fixture := _fixture(kit, gate, kind, label,
+		Vector3(0, 1.32, gate_z), Vector3(2.39, 2.64, 0.26))
 	fixture.required_item = Expedition.requirement(link)
 	if state.doors.has(gate):
 		fixture.consume()

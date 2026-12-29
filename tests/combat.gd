@@ -3,6 +3,8 @@ extends Node
 const Game = preload("res://game/keep.tscn")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const Journal = preload("res://game/progression/journal.gd")
+const Expedition = preload("res://game/world/expedition_layout.gd")
+const Preferences = preload("res://game/persistence/preferences.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 
 var keep: Node
@@ -311,6 +313,11 @@ func _run() -> void:
 	_finish()
 
 func _wings() -> void:
+	var arena: Node = keep.combat
+	var charges: int = arena.fighter.charges
+	await _key(KEY_G)
+	_check(arena.fighter.charges == charges and arena.silence_remaining == 0.0, "Silence requires the collectible")
+	await _use(Expedition.SILENCE)
 	var singer := await _enter("nave", "chorister")
 	if not singer:
 		return
@@ -324,6 +331,7 @@ func _wings() -> void:
 	Input.action_release("move_forward")
 	_check(singer.behavior == "investigate", "splashing draws a blind Chorister from beyond melee range")
 	await _capture_foe(singer, "chorister")
+	await _silence_and_passage(singer)
 	var censor := await _enter("stacks", "censor")
 	if not censor:
 		return
@@ -340,6 +348,91 @@ func _wings() -> void:
 	health = censor.health
 	censor.damage(10, false)
 	_check(is_equal_approx(health - censor.health, 10.0), "the true heading strips the Censor’s armour")
+
+func _silence_and_passage(singer: CharacterBody3D) -> void:
+	var arena: Node = keep.combat
+	arena.fighter.charges = 0
+	await _key(KEY_G)
+	_check(arena.silence_remaining == 0.0, "Silence needs a charge to start")
+	arena.fighter.charges = 3
+	await _enter("nave", "chorister")
+	singer.global_position = keep.world.room_center("nave") + Vector3(-1.64, 0.03, 0.7)
+	singer.behavior = "patrol"
+	singer.velocity = Vector3.ZERO
+	arena.sound.bank.erase("splash")
+	await _key(KEY_G)
+	_aim(singer.point())
+	Input.action_press("move_forward")
+	await _ticks(39)
+	Input.action_release("move_forward")
+	_check(singer.behavior == "patrol" and arena.fighter.charges == 2,
+		"Silence stops unguarded movement from attracting the Chorister")
+	_check(not arena.sound.bank.has("splash") and keep.ui.notice.text.is_empty() and
+		keep.ui.silence_status.text.begins_with("Silence · "),
+		"Silence mutes splash playback and shows the active countdown")
+	if "--capture-laws" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://silence-smoke.png")
+	await _key(KEY_G)
+	_check(arena.fighter.charges == 2, "invoking active Silence spends no extra charge")
+	await _key(KEY_ESCAPE)
+	var paused: float = arena.silence_remaining
+	await _ticks(12)
+	_check(is_equal_approx(arena.silence_remaining, paused), "pause freezes Silence")
+	keep.ui.command.emit("settings")
+	keep.ui.command.emit("setting_silence_audio")
+	keep.ui.command.emit("back")
+	keep.ui.command.emit("resume")
+	arena.player_effect("splash")
+	_check(arena.sound.bank.has("splash") and Preferences.load_preferences(prefs_path).silence_audio,
+		"accessible sound feedback plays and saves its preference")
+	arena.noise(keep.player.global_position, 16.0)
+	_check(singer.behavior == "patrol", "audible feedback leaves creature detection suppressed")
+
+	await _use(Expedition.PASSAGE)
+	keep.state.progress.marks += 10
+	var gate: Node3D = keep.world.fixtures[Expedition.PASSAGE_GATE]
+	_place(gate.global_position + gate.global_basis.z * 1.18)
+	_aim(gate.global_position)
+	await _ticks(3)
+	_check(keep.player.target() == gate, "interact ray reaches the Passage seal")
+	if "--capture-laws" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://passage-smoke.png")
+	var marks_before: int = keep.state.progress.marks
+	await _key(KEY_E)
+	_check(arena.silence_remaining > 0.0 and keep.state.doors.has(Expedition.PASSAGE_GATE),
+		"Passage opens while Silence is active")
+	await _key(KEY_E)
+	var marks_after: int = keep.state.progress.marks
+	_check(not gate.available and keep.state.doors.count(Expedition.PASSAGE_GATE) == 1 and
+		marks_after == marks_before - Expedition.PASSAGE_COST, "an open seal cannot be charged twice")
+	_place(keep.world.room_center("hearth"))
+	arena.silence_remaining = 0.02
+	await _ticks(5)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(arena.silence_cooldown > 0.0 and arena.fighter.charges == 2, "cooldown blocks reactivation")
+	arena.silence_cooldown = 0.02
+	await _ticks(5)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(arena.silence_remaining > 0.0 and arena.fighter.charges == 1, "controller invokes Silence after cooldown")
+	arena.silence_remaining = 0.0
+	arena.silence_cooldown = 0.0
+	keep.ui.configure(1.0, true)
+	await get_tree().process_frame
+	var hush: Vector2 = keep.ui.touch_buttons.silence.get_global_rect().get_center()
+	await _touch_attack(hush, true)
+	await _touch_attack(hush, false)
+	_check(arena.silence_remaining > 0.0 and arena.fighter.charges == 0, "HUSH touch button invokes Silence")
+	# Death saves permanent discoveries and rebuilds the world without the timed effect.
+	keep.state.doors.append("tide_gate")
+	arena.fighter.hurt_cooldown = 0.0
+	arena.fighter.receive(1000.0, keep.player.global_position)
+	keep.ui.default_focus.pressed.emit()
+	_check(keep.state.items.has(Expedition.SILENCE) and keep.state.items.has(Expedition.PASSAGE) and
+		not keep.world.fixtures.passage_seal.available and keep.combat.silence_remaining == 0.0 and
+		keep.combat.fighter.charges == 3 and keep.state.progress.marks == marks_after - marks_after / 2,
+		"recovery retains both laws and open passage, clears the effect and refills charges")
 
 func _capture_foe(foe: CharacterBody3D, label: String) -> void:
 	if "--capture-combat" not in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
@@ -418,10 +511,12 @@ func _pad(code: JoyButton) -> void:
 	button.button_index = code
 	button.pressed = true
 	Input.parse_input_event(button)
+	Input.flush_buffered_events()
 	await get_tree().process_frame
 	var up := InputEventJoypadButton.new()
 	up.button_index = code
 	Input.parse_input_event(up)
+	Input.flush_buffered_events()
 
 func _touch_attack(point: Vector2, pressed: bool) -> void:
 	var contact := InputEventScreenTouch.new()

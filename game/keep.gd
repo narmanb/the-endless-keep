@@ -7,6 +7,7 @@ const WorldView = preload("res://game/presentation/world_view.gd")
 const Interface = preload("res://game/ui/interface.gd")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const Preferences = preload("res://game/persistence/preferences.gd")
+const Expedition = preload("res://game/world/expedition_layout.gd")
 const Journal = preload("res://game/progression/journal.gd")
 const SERVICES := ["storage", "forge", "scribe", "hearth_gateway", "watch_gateway"]
 const Arena = preload("res://game/combat/arena.gd")
@@ -77,6 +78,7 @@ func _build_run(data: Dictionary) -> void:
 		combat.state = state
 		combat.reported.connect(_notice)
 		combat.player_hurt.connect(_on_hurt)
+		combat.keep_action_sounds = preferences.silence_audio
 		world.add_child(combat)
 	else:
 		player.attack_requested.connect(func() -> void: _notice("Strike input ready", 1.2))
@@ -185,6 +187,14 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(Barracks.Wings.read_index(world, state, id), 7.0)
 		"inscription":
 			_notice(world.bells.inscription(), 9.0)
+		"passage":
+			if state.progress.marks < Expedition.PASSAGE_COST:
+				_notice("The sealed door asks for %d loose marks." % Expedition.PASSAGE_COST)
+				return
+			state.progress.marks -= Expedition.PASSAGE_COST
+			state.doors.append(id)
+			world.fixtures[id].raise_gate()
+			_notice("The choir door opens. This route will stay open.")
 		"door":
 			state.doors.append(id)
 			_notice({
@@ -196,6 +206,7 @@ func _world_interaction(kind: String, id: String) -> void:
 			}.get(id, "Passage opened."))
 		"locked":
 			_notice({
+				Expedition.PASSAGE: "The choir door is sealed. Find Passage beneath the rose window.",
 				"index_seal": "The page is bound. Read the ledger in the Bindery, then turn the Index.",
 				"iron_key": "Find the Iron Key in a side chamber.",
 				"warden": "Defeat the Cinder Warden to claim the Oath Token.",
@@ -219,22 +230,27 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(Journal.DIALOGUE.rescue, 7.0)
 		"item":
 			state.items.append(id)
-			if id in ["tide_pearl", "last_page"]:
+			if id in ["tide_pearl", "last_page", "choir_votive"]:
 				state.progress.marks += 24
 			if id == "sentry_pay":
 				state.progress.marks += 12
+			if id == Expedition.PASSAGE:
+				world.fixtures[Expedition.PASSAGE_GATE].caption = "Invoke Passage · %d marks" % Expedition.PASSAGE_COST
 			if id == "barracks_oath_token":
 				state.progress.quests.append("barracks_oath")
 				state.progress.unlocks.append("watch_gateway")
 			_notice({
 				"barracks_oath_token": "Oath Token recovered. Return by shortcut or open the Cathedral in Counterweight Hall." if world.fixtures.has("tide_gate") else "Oath Token recovered. The gateway is awake.",
+				Expedition.SILENCE: "Silence learned. Use %s to cross the nave quietly for one bolt charge." % ui.silence_control(),
+				Expedition.PASSAGE: "Passage learned. Look for a blue seal off the nave. Opening it costs %d marks." % Expedition.PASSAGE_COST,
+				"choir_votive": "The choir left an offering for the living. You found 24 marks.",
 				"last_page": "The missing name returns to the page. You found 24 marks.",
 				"tide_pearl": "A pearl from the drowned choir. You found 24 marks.",
 				"iron_key": "Iron Key recovered. It opens the gate to the Dry Cistern.",
 				"sentry_pay": "Twelve marks wrapped in a desertion order. The Ward stirs.",
 				"bellheart": "Bellheart recovered. Each draught now heals 15 more health.",
 				"reliquary_seal": "You recovered the seal from the hidden reliquary.",
-			}.get(id, "Item recovered."), 5.0)
+			}.get(id, "Item recovered."), 8.0 if id in [Expedition.SILENCE, Expedition.PASSAGE] else 5.0)
 		"checkpoint":
 			var updated := _checkpoint(id)
 			if store.write(updated) != OK:
@@ -269,7 +285,9 @@ func _process(delta: float) -> void:
 		var focus := is_instance_valid(enemy) and enemy.room_id == combat.room_id
 		ui.update_combat(combat.fighter.health, combat.fighter.flasks, combat.fighter.charges,
 			enemy.stats.name if focus else "", enemy.health / float(enemy.stats.health) if focus else 0.0)
+		ui.update_silence(state.items.has(Expedition.SILENCE), combat.silence_remaining, combat.silence_cooldown, combat.fighter.charges)
 	else:
+		ui.update_silence(false, 0.0, 0.0, 0)
 		ui.update_combat(-1.0, 0, 0, "", 0.0)
 	ui.update_touch_state(move_finger >= 0, guarded)
 	if notice_seconds > 0:
@@ -333,6 +351,10 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack") and event.device != InputEvent.DEVICE_ID_EMULATION:
 		player.attack()
 	elif is_instance_valid(combat):
+		if event.is_action_pressed("silence"):
+			combat.invoke_silence()
+			get_viewport().set_input_as_handled()
+			return
 		for move in ["heavy", "dodge", "spell", "heal"]:
 			if event.is_action_pressed(move):
 				combat.fighter.request(move)
@@ -373,6 +395,9 @@ func _touch_contact(event: InputEventScreenTouch) -> void:
 			elif attack_finger < 0:
 				attack_finger = event.index
 				attack_hold = 0.0
+		"silence":
+			if is_instance_valid(combat):
+				combat.invoke_silence()
 		"dodge", "spell", "heal":
 			if is_instance_valid(combat):
 				combat.fighter.request(action)
@@ -414,7 +439,7 @@ func _adjust_setting(key: String) -> void:
 			preferences.sensitivity = _next_option([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], preferences.sensitivity)
 		"interface_scale":
 			preferences.interface_scale = _next_option([0.8, 0.9, 1.0, 1.1, 1.25], preferences.interface_scale)
-		"sway", "touch", "fullscreen":
+		"sway", "touch", "fullscreen", "silence_audio":
 			preferences[key] = not preferences[key]
 		_:
 			return
@@ -428,6 +453,8 @@ func _adjust_setting(key: String) -> void:
 		ui.show_error("Settings changed for this session. They could not be saved.")
 
 func _apply_settings() -> void:
+	if is_instance_valid(combat):
+		combat.keep_action_sounds = preferences.silence_audio
 	view.height_limit = preferences.height
 	view.update_resolution()
 	player.sensitivity = preferences.sensitivity

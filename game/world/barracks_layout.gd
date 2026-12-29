@@ -26,10 +26,12 @@ const TEMPLATES := [
 	{"id": "apse", "name": "Apse of Tears", "size": Vector3(11, 10, 11), "tone": "slate", "dress": "tidal"},
 	{"id": "bindery", "name": "Infinite Archive · Bindery", "size": Vector3(9, 5, 10), "tone": "bronze", "dress": "shelves"},
 	{"id": "index", "name": "The Revolving Index", "size": Vector3(11, 8, 11), "tone": "bronze", "dress": "shelves"},
+	{"id": "choristers_vault", "name": "Chorister’s Vault", "size": Vector3(8, 5.5, 8), "tone": "slate", "dress": "vault"},
 	{"id": "stacks", "name": "The Redacted Stacks", "size": Vector3(12, 11, 13), "tone": "bronze", "dress": "shelves"},
 ]
 
 const DETAILS := {
+	"choristers_vault": {"tags": ["optional", "secret"], "difficulty": 0, "landmark": "The silent choir"},
 	"font": {"tags": ["optional", "entrance"], "difficulty": 0, "landmark": "Floodline"},
 	"nave": {"tags": ["optional"], "difficulty": 2, "landmark": "Sunken pews"},
 	"apse": {"tags": ["optional"], "difficulty": 0, "landmark": "Tide rose"},
@@ -70,7 +72,7 @@ static func resolve(seed: int) -> Array[Dictionary]:
 # are reserved in the templates that support transverse traffic.
 static func accepts_socket(id: String, index: int) -> bool:
 	match id:
-		"hearth", "cache", "belfry":
+		"hearth", "cache", "belfry", "choristers_vault":
 			return index == 0 if id == "hearth" else index == 2
 		"cistern":
 			return index in [0, 2]
@@ -103,7 +105,7 @@ static func _room(id: String) -> Dictionary:
 	var room := template(id).duplicate()
 	room.merge(DETAILS[id].duplicate(true))
 	room.region = "Last Hearth" if id == "hearth" else "Forgotten Barracks"
-	if id in CHOIR:
+	if id in CHOIR or id == "choristers_vault":
 		room.region = "Drowned Cathedral"
 	elif id in ARCHIVE:
 		room.region = "Infinite Archive"

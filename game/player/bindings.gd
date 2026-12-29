@@ -11,7 +11,7 @@ static func install() -> void:
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"sprint": [KEY_SHIFT], "interact": [KEY_E], "pause": [KEY_ESCAPE],
 		"inventory": [KEY_I], "map": [KEY_M], "fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
-		"heavy": [KEY_F], "dodge": [KEY_SPACE], "spell": [KEY_R], "heal": [KEY_H],
+		"heavy": [KEY_F], "dodge": [KEY_SPACE], "spell": [KEY_R], "heal": [KEY_H], "silence": [KEY_G],
 	}
 	for action: String in keys:
 		InputMap.add_action(action)
@@ -24,7 +24,7 @@ static func install() -> void:
 		"sprint": JOY_BUTTON_LEFT_STICK, "interact": JOY_BUTTON_A,
 		"pause": JOY_BUTTON_START, "map": JOY_BUTTON_Y, "attack": JOY_BUTTON_RIGHT_SHOULDER,
 		"guard": JOY_BUTTON_LEFT_SHOULDER, "dodge": JOY_BUTTON_B,
-		"spell": JOY_BUTTON_X, "heal": JOY_BUTTON_DPAD_UP,
+		"spell": JOY_BUTTON_X, "heal": JOY_BUTTON_DPAD_UP, "silence": JOY_BUTTON_DPAD_DOWN,
 	}
 	for action: String in buttons:
 		var button := InputEventJoypadButton.new()

@@ -1,14 +1,21 @@
 extends RefCounted
 
 const Templates = preload("res://game/world/barracks_layout.gd")
-const VERSION := 4
+const VERSION := 5
+const REGIONS := 4
 const BELFRY := 3
 const ORIGINAL_GRAPH := 2
 const CELL_SIZE := 16.0
 const DIRECTIONS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const KEY := "iron_key"
 const OBJECTIVE := "barracks_oath_token"
+const SILENCE := "law_silence"
+const PASSAGE := "law_passage"
+const PASSAGE_COST := 10
+const PASSAGE_GATE := "passage_seal"
+const VAULT := "choristers_vault"
 const GATES := {
+	PASSAGE_GATE: PASSAGE,
 	"barracks_gate": "",
 	"iron_gate": KEY,
 	"return_gate": OBJECTIVE,
@@ -65,6 +72,10 @@ static func generate(seed: int) -> Dictionary:
 	links.append_array(_wings())
 	if rng.randi_range(0, 1) == 1:
 		links.append(_link("stores", key_room))
+	# Choose a free side of the nave before the expedition begins.
+	var vault_side := 1 if rng.randi_range(0, 1) == 0 else -1
+	nodes.append(_node(VAULT, 2 * side + vault_side, -5, -vault_side))
+	links.append(_link("nave", VAULT, PASSAGE_GATE))
 	var layout := {"version": VERSION, "nodes": nodes, "links": links, "key_room": key_room}
 	if validate(layout).is_empty():
 		return layout
@@ -116,8 +127,8 @@ static func validate(layout: Variant) -> String:
 		return "Unsupported layout"
 	if not layout.get("nodes") is Array or not layout.get("links") is Array:
 		return "Unsupported layout"
-	var expected := Templates.TEMPLATES.size()
-	if layout.version < VERSION:
+	var expected := Templates.TEMPLATES.size() - int(layout.version < VERSION)
+	if layout.version < REGIONS:
 		expected -= Templates.CHOIR.size() + Templates.ARCHIVE.size()
 	if layout.version < BELFRY:
 		expected -= 1
@@ -135,8 +146,10 @@ static func validate(layout: Variant) -> String:
 		occupied[cell(node)] = true
 		nodes[node.id] = node
 	for id in Templates.CHOIR + Templates.ARCHIVE:
-		if nodes.has(id) != (layout.version == VERSION):
+		if nodes.has(id) != (layout.version >= REGIONS):
 			return "Wrong regional templates"
+	if nodes.has(VAULT) != (layout.version == VERSION):
+		return "Wrong secret vault placement"
 	if nodes.has("belfry") != (layout.version >= BELFRY) or not nodes.has(layout.get("key_room")):
 		return "Missing required room"
 	if cell(nodes.hearth) != Vector2i.ZERO or nodes.hearth.turn != 0:
@@ -165,20 +178,30 @@ static func validate(layout: Variant) -> String:
 			if not GATES.has(link.gate) or gates.has(link.gate):
 				return "Invalid gate assignment"
 			gates[link.gate] = link
-	if gates.has("tide_gate") != (layout.version == VERSION):
+	if gates.has("tide_gate") != (layout.version >= REGIONS):
 		return "Invalid cathedral gate"
-	if gates.size() != GATES.size() - int(layout.version < VERSION) or gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
+	var expected_gates := GATES.size() - int(layout.version < VERSION) - int(layout.version < REGIONS)
+	if gates.has(PASSAGE_GATE) != (layout.version == VERSION) or gates.size() != expected_gates:
+		return "Invalid gate set"
+	if gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
 		return "Missing expedition gate"
 	if gates.hidden_cache.b != "cache" or gates.return_gate.a != "watch_post":
 		return "Invalid secret or shortcut placement"
 	if _degree(layout, "cache") != 1 or _degree(layout, "hearth") != 1:
 		return "Secret or sanctuary has an extra entrance"
 	if layout.version == VERSION:
+		if gates[PASSAGE_GATE] != _link("nave", VAULT, PASSAGE_GATE) or _degree(layout, VAULT) != 1:
+			return "Passage needs a single prevalidated vault entrance"
+		if cell(nodes.nave).y != cell(nodes[VAULT]).y:
+			return "Passage needs a lateral nave socket"
+	if layout.version >= REGIONS:
 		for link: Dictionary in _wings():
 			if not layout.links.has(link):
 				return "Missing regional route"
 		for id in Templates.CHOIR + Templates.ARCHIVE:
 			var degree := 3 if id == "font" else (1 if id in ["apse", "stacks"] else 2)
+			if id == "nave" and layout.version == VERSION:
+				degree += 1
 			if _degree(layout, id) != degree:
 				return "Unplanned regional exit"
 			var node: Dictionary = nodes[id]
@@ -196,8 +219,12 @@ static func validate(layout: Variant) -> String:
 	if not critical.has("watch_post"):
 		return "Objective unreachable"
 	var returned := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["hidden_cache"])
-	if not returned.has("hearth") or reachable(layout, [KEY, OBJECTIVE], []).size() != nodes.size():
+	var ordinary := reachable(layout, [KEY, OBJECTIVE], [])
+	var optional_vaults := int(layout.version == VERSION)
+	if not returned.has("hearth") or ordinary.size() != nodes.size() - optional_vaults or ordinary.has(VAULT):
 		return "Disconnected room or blocked return"
+	if optional_vaults and not reachable(layout, [KEY, OBJECTIVE, PASSAGE], []).has(VAULT):
+		return "Passage cannot reach the vault"
 	var backtrack := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["return_gate", "hidden_cache"])
 	if not backtrack.has("hearth") or returned.hearth >= backtrack.hearth:
 		return "Shortcut does not shorten the return"

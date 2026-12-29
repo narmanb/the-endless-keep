@@ -3,12 +3,15 @@ extends RefCounted
 const Kit = preload("res://game/art/keep_kit.gd")
 const Paint = preload("res://game/art/pigments.gd")
 const Dressing = preload("res://game/art/barracks_kit.gd")
+const Expedition = preload("res://game/world/expedition_layout.gd")
 const INKS := ["Ash", "Glass", "Salt"]
 const COLORS := [Color("f08951"), Color("79ebd8"), Color("f9edcd")]
 
 static func furnish(k: Kit, room: Dictionary) -> void:
 	if room.dress == "tidal":
 		_cathedral(k, room)
+	elif room.dress == "vault":
+		_vault(k, room)
 	else:
 		_archive(k, room)
 
@@ -62,7 +65,10 @@ static func _cathedral(k: Kit, room: Dictionary) -> void:
 		k.moonbeams(Vector3(0, 6.8, z + 0.45))
 		for s in [-1, 1]:
 			for i in 4:
-				var p := Vector3(s * 4.02, 0.37, 2.85 - i * 1.96)
+				var bay := 2.85 - i * 1.96
+				if room.sockets.has(1 if s == 1 else 3) and absf(bay) < 1.6:
+					continue
+				var p := Vector3(s * 4.02, 0.37, bay)
 				k.block(p, Vector3(3.31, 0.54, 0.52), Paint.WOOD)
 				k.box(p + Vector3(0, 0.45, 0.25), Vector3(3.36, 0.62, 0.11), Paint.WOOD, Color("6da496"))
 	else:
@@ -207,3 +213,54 @@ static func read_index(world: Node3D, state: Dictionary, id: String) -> String:
 	var wheel: Node3D = world.room_groups.index.get_node("Catalogue")
 	wheel.create_tween().tween_property(wheel, "rotation:z", _angle(seed_value), 1.14).set_trans(Tween.TRANS_SINE)
 	return "The Index turns. The Censor’s armour cracks. The last page is free."
+
+static func _vault(k: Kit, room: Dictionary) -> void:
+	k.material.set_shader_parameter("haze", Vector3(0.16, 0.22, 0.29))
+	k.light(Vector3(0, 3.61, -2.22), -7.0)
+	Dressing.sun_floor(k, Vector3(0, 0.016, 0), 2.74)
+	for side in [-1, 1]:
+		k.sconce(Vector3(1.78 * side, 1.77, -3.69), Vector3.BACK, 5.4)
+		k.pier(Vector3(2.16 * side, 0, -3.14), 0.59, 3.35)
+		for row in 3:
+			var point := Vector3(side * 2.83, 0, 1.48 - row * 1.35)
+			k.block(point + Vector3.UP * 0.21, Vector3(1.16, 0.42, 0.96), Paint.ROCK)
+			Dressing.vigil(k, point + Vector3.UP * 0.42, 7)
+	k.arch(Vector3(0, 3.35, -3.14), 2.14, 0.49, 0.57, 0.67)
+	k.crest(Vector3(0, 3.14, -3.66), 0.79, 0.85)
+	k.pier(Vector3(0, 0, -1.68), 0.73, 1.08)
+	k.rubble(Vector3(-2.87, 0, -2.5), Vector2(0.51, 0.62), 16)
+
+static func paint_seal(k: Kit) -> void:
+	k.box(Vector3.ZERO, Vector3(2.39, 2.64, 0.26), Paint.ASHLAR)
+	var symbol := Vector3(0, 0.18, 0.15)
+	k.box(symbol, Vector3(0.73, 0.95, 0.065), Paint.IRON, Color.WHITE, PI / 4.0)
+	k.crest(symbol + Vector3.BACK * 0.085, 0.3, 0.83)
+	for side in [-1, 1]:
+		k.box(Vector3(0.76 * side, 0.0, 0.144), Vector3(0.058, 2.4, 0.045), Paint.BRASS, Dressing.ICE, 0, 0.64)
+
+static func install_law(world: Node3D, k: Kit, room: Dictionary, state: Dictionary) -> void:
+	var id: String
+	var caption: String
+	var point: Vector3
+	match room.id:
+		"font":
+			id = Expedition.SILENCE
+			caption = "Learn the Law of Silence"
+			point = Vector3(-1.74, 1.38, -2.28)
+		"apse":
+			id = Expedition.PASSAGE
+			caption = "Learn the Law of Passage"
+			point = Vector3(1.74, 1.38, -2.20)
+		Expedition.VAULT:
+			id = "choir_votive"
+			caption = "Recover the choir’s votive"
+			point = Vector3(0, 1.43, -1.68)
+		_:
+			return
+	if room.id != Expedition.VAULT:
+		k.pier(Vector3(point.x, 0, point.z), 0.55, 1.04)
+		k.finish(k.host)
+	_folio(k, Dressing.ICE if id == Expedition.SILENCE else Kit.GOLD)
+	var item = world._fixture(k, id, "item", caption, point, Vector3(0.83, 0.63, 0.64))
+	if state.items.has(id):
+		item.consume()

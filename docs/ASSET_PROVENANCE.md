@@ -22,3 +22,5 @@ The reference tree has no license file at the pinned commit. Record authorizatio
 ## Optional areas
 
 The flooded vaults, rose window, pews, bookcases, folios, hanging Index and puzzle fixtures are original procedural pieces in `game/world/wings.gd`. The painted water uses `game/art/tide.gdshader`. The Blind Chorister and Censor use the original combat rig, regalia shader and shared pigment atlas. The splash is synthesized by the existing Foley generator. The room images come from `tests/gallery.gd`. The creature images come from `tests/combat.gd` with `--capture-combat`.
+
+The law lecterns, stone choir seal and Chorister’s Vault use the original castle kit and pigment atlas. `game/world/wings.gd` builds their geometry. Silence changes playback of the existing synthesized actions and adds no audio recordings.

@@ -3,6 +3,9 @@ extends Node3D
 signal reported(text: String)
 signal player_hurt(dead: bool)
 
+const Expedition = preload("res://game/world/expedition_layout.gd")
+const SILENCE_DURATION := 12.0
+const SILENCE_COOLDOWN := 8.0
 const Fixture = preload("res://game/world/fixture.gd")
 const Journal = preload("res://game/progression/journal.gd")
 const Creature = preload("res://game/combat/creature.gd")
@@ -23,6 +26,9 @@ var placed := {}
 var check_timer := 0.0
 var splash_timer := 0.0
 var tracked: Creature
+var silence_remaining := 0.0
+var silence_cooldown := 0.0
+var keep_action_sounds := false
 
 func _ready() -> void:
 	sound = Foley.new()
@@ -77,6 +83,12 @@ func _drop(id: String) -> void:
 		report("Recovered %d ember marks." % amount))
 
 func _physics_process(delta: float) -> void:
+	if silence_remaining > 0.0:
+		silence_remaining = maxf(0.0, silence_remaining - delta)
+		if silence_remaining == 0.0:
+			silence_cooldown = SILENCE_COOLDOWN
+	else:
+		silence_cooldown = maxf(0.0, silence_cooldown - delta)
 	room_id = world.room_at(explorer.global_position)
 	sound.atmosphere(delta, room_id, world.room_center(room_id) if not room_id.is_empty() else Vector3.ZERO)
 	splash_timer -= delta
@@ -97,7 +109,7 @@ func _physics_process(delta: float) -> void:
 	if room_id in ["font", "nave", "apse"]:
 		if speed > 0.6 and not explorer.guarding and splash_timer <= 0.0:
 			splash_timer = 0.47
-			sound.play_effect("splash", explorer.global_position)
+			player_effect("splash", explorer.global_position)
 			noise(explorer.global_position, 16.0)
 	elif speed > 0.6:
 		noise(explorer.global_position, 8.9 if speed > 4.3 else 2.7)
@@ -173,7 +185,25 @@ func defeated(foe: Creature) -> void:
 		_drop(foe.id)
 	report("%s defeated" % foe.stats.name)
 
+func invoke_silence() -> void:
+	if not state.items.has(Expedition.SILENCE):
+		return
+	if silence_remaining > 0.0 or silence_cooldown > 0.0:
+		return
+	if fighter.charges == 0:
+		report("Silence needs one bolt charge. Rest at Last Hearth to refill.")
+		return
+	fighter.charges -= 1
+	silence_remaining = SILENCE_DURATION
+	report("")
+
+func player_effect(id: String, point: Variant = null) -> void:
+	if silence_remaining == 0.0 or keep_action_sounds:
+		sound.play_effect(id, point)
+
 func noise(at: Vector3, reach: float) -> void:
+	if silence_remaining > 0.0:
+		return
 	for foe in creatures:
 		if is_instance_valid(foe) and foe.room_id == room_id and clear_line(at + Vector3.UP, foe.point(), explorer, foe):
 			foe.hears(at, reach)

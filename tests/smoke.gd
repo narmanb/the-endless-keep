@@ -31,7 +31,7 @@ func _run() -> void:
 	_check(keep.store.read().seed == test_seed, "seed flag reaches persisted run")
 	var saved_layout: Dictionary = keep.store.read().layout
 	_check(Expedition.generate(test_seed) == saved_layout, "layout is deterministic and saved on creation")
-	_check(keep.world.rooms.size() == 19, "sanctuary connects to twelve Barracks rooms and six optional chambers")
+	_check(keep.world.rooms.size() == 20, "new expedition includes the optional choir vault")
 	await _key(KEY_M)
 	_check(keep.page == "map" and keep.ui.automap.positions.has("gatehouse"), "keyboard opens map with adjacent room")
 	_check(not keep.ui.automap.positions.has("cache"), "automap conceals secret room")
@@ -96,10 +96,36 @@ func _run() -> void:
 
 	await _follow(["hoist"])
 	await _try_gate("tide_gate", "hoist", "font", true)
-	await _follow(["font", "nave", "apse"])
+	await _follow(["font"])
+	await _aim_at(keep.world.fixtures.law_silence)
+	await _key(KEY_E)
+	_check(keep.state.items.has(Expedition.SILENCE), "Silence is collectible from the font")
+	await _follow(["nave"])
+	await _key(KEY_M)
+	_check(not keep.ui.automap.positions.has(Expedition.VAULT), "sealed choir vault stays off the map")
+	await _key(KEY_M)
+	await _try_gate(Expedition.PASSAGE_GATE, "nave", Expedition.VAULT, false)
+	await _follow(["apse"])
+	await _aim_at(keep.world.fixtures.law_passage)
+	await _key(KEY_E)
+	_check(keep.state.items.has(Expedition.PASSAGE), "Passage is collectible beneath the rose window")
+	await _follow(["nave"])
+	await _try_gate(Expedition.PASSAGE_GATE, "nave", Expedition.VAULT, false)
+	_check(keep.ui.notice.text.contains("10 loose marks"), "Passage needs an affordable offering")
+	await _follow(["apse"])
 	await _aim_at(keep.world.fixtures.tide_pearl)
 	await _key(KEY_E)
 	_check(keep.state.items.has("tide_pearl"), "Tide Pearl is accessible above the water")
+	await _follow(["nave"])
+	await _try_gate(Expedition.PASSAGE_GATE, "nave", Expedition.VAULT, true)
+	_check(keep.state.progress.marks == 14, "opening the seal spends ten marks once")
+	await _follow([Expedition.VAULT])
+	await _aim_at(keep.world.fixtures.choir_votive)
+	await _key(KEY_E)
+	_check(keep.state.items.has("choir_votive"), "Passage opens the physical route to the votive")
+	await _key(KEY_M)
+	_check(keep.ui.automap.positions.has(Expedition.VAULT), "map records the revealed vault")
+	await _key(KEY_M)
 	await _follow(["nave", "font", "bindery"])
 	await _aim_at(keep.world.fixtures.ledger)
 	await _key(KEY_E)
@@ -121,7 +147,7 @@ func _run() -> void:
 	await _key(KEY_M)
 	await _aim_at(keep.world.fixtures.last_page)
 	await _key(KEY_E)
-	_check(keep.state.items.has("last_page") and keep.state.progress.marks == 48, "both regional relics yield marks")
+	_check(keep.state.items.has("last_page") and keep.state.progress.marks == 62, "both regional relics and the choir votive yield marks")
 	await _follow(["index"])
 	await _follow(["bindery", "font", "hoist", "watch_post"])
 	await _try_gate("return_gate", "watch_post", "ward", true)
@@ -130,7 +156,7 @@ func _run() -> void:
 	await _aim_at(keep.world.fixtures.sentry_pay)
 	_check(keep.player.target() == keep.world.fixtures.sentry_pay, "scarred shield is reachable beside the bench")
 	await _key(KEY_E)
-	_check(keep.state.progress.marks == 60, "deserter cache yields twelve marks")
+	_check(keep.state.progress.marks == 74, "deserter cache yields twelve marks")
 	await _walk_to(keep.world.room_center("ward"))
 	await _follow([junction, "gatehouse", "hearth"])
 	_check(keep.world.room_at(keep.player.position) == "hearth", "physical shortcut returns to Last Hearth")
@@ -171,12 +197,15 @@ func _run() -> void:
 	_check(keep.world.bells.solved and not keep.world.fixtures.roll.visible and
 		not keep.world.fixtures.bellheart.visible and keep.state.items.has("bellheart"),
 		"saved roll stays solved and collected reward stays claimed")
-	_check(not keep.world.fixtures.sentry_pay.visible and keep.state.progress.marks == 60,
+	_check(not keep.world.fixtures.sentry_pay.visible and keep.state.progress.marks == 74,
 		"saved deserter pay cannot be claimed twice")
 
 	_check(keep.state.doors.has("tide_gate") and keep.state.visited.has("stacks") and
 		not keep.world.fixtures.last_page.visible and not keep.world.fixtures.tide_pearl.visible,
 		"gateway, map and regional rewards survive Continue")
+	_check(keep.state.items.has(Expedition.SILENCE) and keep.state.items.has(Expedition.PASSAGE) and
+		not keep.world.fixtures.passage_seal.available and keep.state.visited.has(Expedition.VAULT) and
+		not keep.world.fixtures.choir_votive.available, "both laws, open seal and reward survive Continue")
 	# Drive normalized gamepad and raw touch events through the normal input handler.
 	var yaw: float = keep.player.rotation.y
 	_pad_axis(JOY_AXIS_RIGHT_X, 0.8)
@@ -235,6 +264,14 @@ func _run() -> void:
 	_check(keep.page == "title" and keep.store.read().items.has("barracks_oath_token"),
 		"canceling new game preserves checkpoint")
 	var original := Store.new_run(test_seed)
+	original.layout.version = 4
+	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id != Expedition.VAULT)
+	original.layout.links = original.layout.links.filter(func(link): return link.b != Expedition.VAULT)
+	Store.write_json(save_path, original)
+	keep.ui.command.emit("continue")
+	_check(keep.world.rooms.size() == 19 and not keep.world.fixtures.has(Expedition.PASSAGE_GATE) and
+		not keep.world.fixtures.has(Expedition.SILENCE), "version four geography keeps its original vault-free nave")
+	keep.ui.command.emit("title")
 	original.layout.version = 3
 	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id not in Layout.CHOIR + Layout.ARCHIVE)
 	original.layout.links = original.layout.links.filter(func(link): return link.b not in Layout.CHOIR + Layout.ARCHIVE)

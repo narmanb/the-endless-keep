@@ -46,7 +46,7 @@ func request(move: String) -> void:
 			dodge_time = 0.27
 			recovery = 0.40
 			parry = 0.0
-			arena.sound.play_effect("swing")
+			arena.player_effect("swing")
 		return
 	if move == "heal":
 		if flasks > 0 and health < MAX_HEALTH:
@@ -145,7 +145,7 @@ func _release() -> void:
 	recovery = attack.recovery
 	if move == "spell":
 		charges -= 1
-		arena.sound.play_effect("cast")
+		arena.player_effect("cast")
 	else:
-		arena.sound.play_effect("swing")
+		arena.player_effect("swing")
 	arena.player_hit(move, attack)

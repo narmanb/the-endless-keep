@@ -35,6 +35,7 @@ var setting_buttons := {}
 var default_focus: Button
 var menu_error: Label
 var automap: Map
+var silence_status: Label
 var map_heading: Label
 var map_location: Label
 
@@ -133,6 +134,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 				_caption("WASD moves. Mouse looks. E interacts. M opens the map.")
 				_caption("Left click strikes. Right click or F uses a heavy strike. Q guards. Space dodges.")
 				_caption("R casts an ember bolt. H drinks a draught.")
+			_caption("Once learned, use %s to invoke Silence." % silence_control())
 			_caption("Raise your guard just before impact for a perfect guard.")
 			_button("Back", "back")
 		"map":
@@ -152,6 +154,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_setting("sensitivity")
 			_setting("sway")
 			_setting("interface_scale")
+			_setting("silence_audio")
 			if not OS.has_feature("mobile"):
 				_setting("touch")
 				_setting("fullscreen")
@@ -192,6 +195,9 @@ func _progress_page(page: String, run: Dictionary) -> void:
 					"iron_key": "Iron Key · Opens the way to the Dry Cistern.",
 					"barracks_oath_token": "Oath Token · Opens the return shortcut and oath gateways.",
 					"sentry_pay": "Desertion order · Leave the cells barred. Take the last pay and flee.",
+					"law_silence": "Silence · Spend one bolt charge to quiet your actions for 12 seconds.",
+					"law_passage": "Passage · Open the sealed choir door for ten loose marks.",
+					"choir_votive": "Choir’s votive · An offering for those who return.",
 					"index_seal": "Index seal · Unbinds the last page and weakens the Censor.",
 					"last_page": "Last page · The names of those left in the cells.",
 					"tide_pearl": "Tide pearl · The choir fell silent when the water rose.",
@@ -258,6 +264,7 @@ func update_settings(prefs: Dictionary) -> void:
 	setting_buttons.sensitivity.text = "Look sensitivity   •   %d%%" % roundi(prefs.sensitivity * 100.0)
 	setting_buttons.sway.text = "Camera sway   •   " + _on_off(prefs.sway)
 	setting_buttons.interface_scale.text = "Interface scale   •   %d%%" % roundi(prefs.interface_scale * 100.0)
+	setting_buttons.silence_audio.text = "Keep action sounds during Silence   •   " + _on_off(prefs.silence_audio)
 	if setting_buttons.has("touch"):
 		setting_buttons.touch.text = "Touch controls   •   " + _on_off(prefs.touch)
 		setting_buttons.fullscreen.text = "Fullscreen   •   " + _on_off(prefs.fullscreen)
@@ -277,6 +284,24 @@ func update_hud(room: String, stamina: float, items: Array, target_caption: Stri
 	var control := "ACT" if touch_visible else ("A" if using_pad else "E")
 	prompt.text = "[%s] %s" % [control, target_caption] if not target_caption.is_empty() else ""
 
+func silence_control() -> String:
+	return "HUSH" if touch_visible else ("D-pad Down" if using_pad else "G")
+
+func update_silence(learned: bool, remaining: float, cooldown: float, charges: int) -> void:
+	touch_buttons.silence.visible = touch_visible and learned
+	silence_status.visible = learned
+	if not learned:
+		return
+	if remaining > 0.0:
+		silence_status.text = "Silence · %ds" % ceili(remaining)
+		silence_status.modulate = Color("#97f0ed")
+	elif cooldown > 0.0:
+		silence_status.text = "Silence recovers · %ds" % ceili(cooldown)
+		silence_status.modulate = MUTED
+	else:
+		silence_status.text = "Silence · %s" % (silence_control() if charges > 0 else "no charges")
+		silence_status.modulate = BRASS
+
 func configure(scale_factor: float, show_touch: bool) -> void:
 	preferred_scale = scale_factor
 	touch_visible = show_touch
@@ -292,8 +317,8 @@ func update_touch_state(moving: bool, guarding: bool) -> void:
 func touch_action(at: Vector2) -> String:
 	if not touch_visible:
 		return ""
-	for action in ["interact", "attack", "guard", "pause", "map", "dodge", "spell", "heal"]:
-		if touch_buttons[action].get_global_rect().has_point(at):
+	for action in ["interact", "attack", "guard", "pause", "map", "dodge", "spell", "heal", "silence"]:
+		if touch_buttons[action].visible and touch_buttons[action].get_global_rect().has_point(at):
 			return action
 	return ""
 
@@ -344,6 +369,9 @@ func _build_hud() -> void:
 	health_bar = _meter(PRESET_TOP_LEFT, Rect2(0, 64, 156, 9), CRIMSON, 100.0)
 	supplies = _hud_text(PRESET_TOP_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
 	supplies.position.y = 78
+	silence_status = _hud_text(PRESET_TOP_LEFT, HORIZONTAL_ALIGNMENT_LEFT)
+	silence_status.position.y = 108
+	silence_status.hide()
 	enemy_label = _hud_text(PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
 	enemy_label.offset_left = -180
 	enemy_label.offset_right = 180
@@ -361,7 +389,7 @@ func _build_hud() -> void:
 	damage_flash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	damage_flash.modulate.a = 0.0
 
-	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"], ["dodge", "DODGE"], ["spell", "BOLT"], ["heal", "HEAL"]]:
+	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"], ["dodge", "DODGE"], ["spell", "BOLT"], ["heal", "HEAL"], ["silence", "HUSH"]]:
 		var label := Label.new()
 		label.text = entry[1]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -428,6 +456,8 @@ func _layout() -> void:
 	_place_touch("map", PRESET_TOP_RIGHT, Rect2(-2.57 * unit, 0, 1.08 * unit, unit * 0.63))
 	_place_touch("spell", PRESET_TOP_RIGHT, Rect2(-2.57 * unit, unit * 0.79, 1.08 * unit, unit * 0.71))
 	_place_touch("heal", PRESET_TOP_RIGHT, Rect2(-1.3 * unit, unit * 0.79, 1.3 * unit, unit * 0.71))
+	_place_touch("silence", PRESET_BOTTOM_RIGHT, Rect2(-2.5 * unit, -2.5 * unit, unit, unit))
+	touch_buttons.silence.visible = touch_visible and silence_status.visible
 	_place_touch("dodge", PRESET_BOTTOM_RIGHT, Rect2(-3.74 * unit, -1.24 * unit, unit, unit))
 
 func _place_touch(action: String, anchor: int, bounds: Rect2) -> void:

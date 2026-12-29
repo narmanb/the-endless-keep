@@ -38,6 +38,11 @@ func _initialize() -> void:
 		if entered.has("font") or not back.has("apse") or not back.has("stacks"):
 			_fail(seed, "Optional regions bypassed their oath requirement or became unreachable")
 			return
+		var laws := [Expedition.KEY, Expedition.OBJECTIVE, Expedition.PASSAGE]
+		var vault_return := Expedition.reachable(layout, laws, [], Expedition.VAULT)
+		if back.has(Expedition.VAULT) or not vault_return.has("hearth") or Expedition.reachable(layout, [Expedition.PASSAGE], []).has("watch_post"):
+			_fail(seed, "Passage bypassed a lock or marooned the player")
+			return
 		# A key cannot be an incidental kill or drop. Its placement must
 		# survive leaving the layout untouched across a checkpoint.
 		if not before.has("crossing") or not before.has("belfry"):
@@ -72,7 +77,17 @@ func _initialize() -> void:
 	if Expedition.validate(bad).is_empty():
 		_fail(1, "Disconnected belfry accepted")
 		return
+	bad = Expedition.generate(0)
+	bad.links = bad.links.filter(func(link): return link.gate != Expedition.PASSAGE_GATE)
+	if Expedition.validate(bad).is_empty():
+		_fail(0, "Vault without a sealed entrance accepted")
+		return
 	var save := Store.new_run(0)
+	save.doors.append(Expedition.PASSAGE_GATE)
+	if Store.valid(save):
+		_fail(0, "Passage door opened without the law")
+		return
+	save.doors.clear()
 	save.progress.tolls = 4
 	if Store.valid(save):
 		_fail(0, "Impossible partial puzzle accepted")

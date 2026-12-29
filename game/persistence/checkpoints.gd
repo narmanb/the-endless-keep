@@ -89,6 +89,8 @@ static func valid(data: Variant) -> bool:
 	var known := ["hearth", "gatehouse", "armory", "cells", "cistern", "watch_post"]
 	if data.layout.version >= Expedition.ORIGINAL_GRAPH:
 		known = Expedition.by_id(data.layout).keys()
+		if data.doors.has(Expedition.PASSAGE_GATE) and not known.has(Expedition.VAULT):
+			return false
 		var walked := Expedition.reachable(data.layout, [], data.doors, "hearth", [], false)
 		if not walked.has(data.checkpoint):
 			return false

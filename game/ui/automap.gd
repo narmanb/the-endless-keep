@@ -27,7 +27,7 @@ func configure(world: Node3D, state: Dictionary, point: Vector3, facing: Vector3
 		known[room_id] = true
 	for link: Dictionary in world.links:
 		var opened: bool = link.gate.is_empty() or state.doors.has(link.gate)
-		if link.gate == "hidden_cache" and not opened:
+		if link.gate in ["hidden_cache", Expedition.PASSAGE_GATE] and not opened:
 			continue
 		if not visited.has(link.a) and not visited.has(link.b):
 			continue

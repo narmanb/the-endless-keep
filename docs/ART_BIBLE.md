@@ -101,3 +101,11 @@ These are playable three-room prototypes connected to Counterweight Hall. The ga
 **Drowned Cathedral.** Floodwater covers the floor to 0.145 m. The shader quantizes surface ripples to 17 by 33 samples per meter at eight steps per second. A broken light column leads toward each high window. The water is opaque and the reflection is painted. The room uses a cold haze of (0.08, 0.29, 0.34). Keep the tops of pews and the Chorister’s blindfold above the bright waterline. [Nave at 360p](captures/nave360.png).
 
 **Infinite Archive.** Wood and alternating rows of book spines climb to the upper galleries. Inlaid brass borders lead down the carpet to the reader’s plinths. The shelves are 0.67 m apart. Plum haze (0.34, 0.15, 0.28) softens the high stacks. The three colors of the Index also have text labels. The selected spoke rises to the top. [Index at 360p](captures/index360.png).
+
+## Chorister’s Vault
+
+The blue stripes stand out from the ordinary nave stone at 180p. The vault floor repeats the broken sun from the Barracks, and candles flank the path to the choir’s votive.
+
+| 180p | 360p |
+| --- | --- |
+| ![Chorister’s Vault at 180p](captures/choir-vault180.png) | ![Chorister’s Vault at 360p](captures/choir-vault360.png) |

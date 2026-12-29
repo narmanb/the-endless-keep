@@ -11,7 +11,7 @@ Light strikes give you a quick opening. Heavy strikes spend more stamina and int
 | Ember bolt | R | X | BOLT |
 | Ember draught | H | D-pad Up | HEAL |
 
-The hearth tender offers directions. Rest at Last Hearth to refill health, two draughts and three bolts. Watch Post saves your remaining supplies. If you fall, Continue restores the checkpoint, including the health, supplies, discoveries, doors and defeats saved there.
+The hearth tender offers directions. Rest at Last Hearth to refill health, two draughts and three bolts. Watch Post saves your remaining supplies. If you fall, you return to Last Hearth with gear and discoveries and lose half your loose marks. See the [progression guide](PROGRESSION.md) for recovery and equipment.
 
 ## Encounters
 

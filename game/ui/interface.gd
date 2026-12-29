@@ -2,6 +2,7 @@ extends Control
 
 signal command(action: String)
 
+const Journal = preload("res://game/progression/journal.gd")
 const Map = preload("res://game/ui/automap.gd")
 
 const INK := Color("#151418")
@@ -48,7 +49,7 @@ func _ready() -> void:
 	_build_hud()
 	_layout()
 
-func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -> void:
+func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, run := {}) -> void:
 	if is_instance_valid(overlay):
 		remove_child(overlay)
 		overlay.queue_free()
@@ -93,6 +94,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 		"title":
 			_heading("The Endless Keep", 43)
 			_caption("Last Hearth  /  Forgotten Barracks")
+			_caption("Falling costs half your loose marks and returns you to Last Hearth.")
 			_button("Continue", "continue", not can_continue)
 			_button("New Game", "new")
 			_button("Settings", "settings")
@@ -100,17 +102,18 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 		"confirm_new":
 			_heading("Start a new expedition?", 32)
 			_caption("Starting over replaces your current checkpoint.")
+			_caption(Journal.DEATH_RULE)
 			_button("Cancel", "back")
 			_button("Start New Game", "start")
 		"fallen":
 			_heading("You fell in the Keep", 35)
-			_caption("Resume from your last checkpoint to recover health and supplies.")
-			_button("Resume checkpoint", "continue", not can_continue)
-			_button("Return to Title", "title")
+			_caption(Journal.DEATH_RULE)
+			_button("Return to Last Hearth", "recover")
 		"pause":
 			_heading("Expedition paused", 35)
 			_button("Resume", "resume")
 			_button("Automap", "map")
+			_button("Inventory", "inventory")
 			_button("Controls", "controls")
 			_button("Settings", "settings")
 			_button("Return to Title", "title")
@@ -140,6 +143,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 			menu_box.add_child(automap)
 			_caption("H  Last Hearth    □  Visited    ?  Unexplored\n─  Open passage    dashed  Closed    ×  Locked")
 			_button("Close Map", "back")
+		"inventory", "storage", "forge", "scribe", "hearth_gateway", "watch_gateway":
+			_progress_page(page, run)
 		"settings":
 			_heading("Settings", 35)
 			_setting("height")
@@ -162,6 +167,73 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary) -
 	menu_error.hide()
 	if default_focus:
 		default_focus.grab_focus()
+
+func _progress_page(page: String, run: Dictionary) -> void:
+	var journal: Dictionary = run.progress
+	var title: String = {
+		"inventory": "Inventory", "storage": "Sanctuary chest", "forge": "Mara’s forge",
+		"scribe": "Iven the scribe", "hearth_gateway": "Oath gateway", "watch_gateway": "Oath gateway",
+	}[page]
+	_heading(title, 35)
+	if page in ["inventory", "storage", "forge"]:
+		_caption("%d loose marks   ·   %d banked" % [journal.marks, journal.bank])
+	match page:
+		"inventory":
+			for item: String in journal.gear:
+				_weapon(journal, item)
+				var selected: bool = journal.equipped == item
+				_button("Unequip" if selected else "Equip " + Journal.GEAR[item].name,
+					"progress/unequip" if selected else "progress/equip/" + item)
+			if journal.equipped.is_empty():
+				_caption("Unarmed · Short strikes with reduced damage.")
+			for item: String in run.items:
+				var description: String = {
+					"iron_key": "Iron Key · Opens the way to the Dry Cistern.",
+					"barracks_oath_token": "Oath Token · Opens the return shortcut and oath gateways.",
+					"reliquary_seal": "Reliquary Seal · A keepsake recovered behind loose masonry.",
+				}.get(item, item)
+				_caption(description)
+			if journal.abilities.has("kindled_bolt"):
+				_caption("Kindled Bolt · Ember bolts deal 14 more damage.")
+		"storage":
+			_button("Bank loose marks", "progress/bank", journal.marks == 0)
+			_button("Withdraw banked marks", "progress/withdraw", journal.bank == 0)
+			for item: String in journal.gear:
+				_button("Store " + Journal.GEAR[item].name, "progress/store/" + item)
+			for item: String in journal.chest:
+				_button("Take " + Journal.GEAR[item].name, "progress/take/" + item)
+		"forge":
+			_caption(Journal.DIALOGUE.smith)
+			if not journal.gear.has("longblade") and not journal.chest.has("longblade"):
+				_caption(Journal.GEAR.longblade.description)
+				_button("Buy Ash Longblade · 18 marks", "progress/buy/longblade", journal.marks < 18)
+			for item: String in journal.gear:
+				_weapon(journal, item)
+				if journal.ranks.get(item, 0) < 3:
+					var cost := Journal.price(journal, item)
+					_button("Temper · %d marks · +6 damage" % cost, "progress/temper/" + item,
+						journal.marks < cost)
+		"scribe":
+			_caption(Journal.DIALOGUE.scribe)
+			_button("Learn Kindled Bolt", "progress/learn", journal.abilities.has("kindled_bolt"))
+		_:
+			if journal.unlocks.has("watch_gateway"):
+				_button("Travel to Watch Post" if page == "hearth_gateway" else "Return to Last Hearth",
+					"travel")
+				if page == "hearth_gateway":
+					_caption("Rally restores ordinary foes and their loot. Your map, gates and Warden victory stay recorded.")
+					_button("Rally the Barracks", "muster")
+			else:
+				_caption("Claim the Oath Token at the Watch Post to awaken the gateways.")
+	_button("Back", "back")
+
+func _weapon(journal: Dictionary, item: String) -> void:
+	var weapon: Dictionary = Journal.GEAR[item]
+	var rank: int = journal.ranks.get(item, 0)
+	var detail := "%s%s%s" % [weapon.name, " +%d" % rank if rank > 0 else "",
+		" · Equipped" if journal.equipped == item else ""]
+	_heading(detail, 23)
+	_caption(weapon.description)
 
 func message(text: String) -> void:
 	notice.text = text

@@ -2,6 +2,7 @@ extends Node
 
 const Game = preload("res://game/keep.tscn")
 const Store = preload("res://game/persistence/checkpoints.gd")
+const Journal = preload("res://game/progression/journal.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 
 var keep: Node
@@ -13,10 +14,7 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	keep = Game.instantiate()
-	keep.store = Store.new(save_path)
-	keep.preferences_path = prefs_path
-	add_child(keep)
+	_launch()
 	keep.ui.default_focus.pressed.emit()
 	await _ticks(4)
 	_check(is_instance_valid(keep.combat), "new expedition enables combat")
@@ -103,6 +101,13 @@ func _run() -> void:
 	_check(fighter.action == "heavy", "holding touch strike queues the heavy attack")
 	await _ticks(28)
 	_check(keep.state.defeated.has("gatehouse/guard"), "heavy strike defeats the guard")
+	await _use("loot/gatehouse/guard")
+	var guard_marks: int = keep.state.progress.marks
+	_check(guard_marks >= 9, "defeated guard drops ember marks")
+	await _use("loot/gatehouse/guard", false)
+	_check(keep.state.progress.marks == guard_marks, "loot cannot be claimed twice")
+	await _use("rescue")
+	_check(keep.state.progress.rescued.has("iven"), "freeing Iven records the rescue")
 
 	foe = await _enter("cells", "scavenger")
 	if not foe:
@@ -202,15 +207,108 @@ func _run() -> void:
 	_check(committed.checkpoint == "watch_post" and committed.defeated.has(Encounters.KEEPER_ID),
 		"checkpoint records the defeated Warden")
 
+	await _use("loot/watch_post/keeper")
+	_check(keep.state.progress.marks >= 39, "Warden reward can fund purchase and upgrade")
+	await _use("watch_gateway")
+	_check(keep.page == "watch_gateway", "Watch Post gateway opens its travel menu")
+	keep.ui.command.emit("travel")
+	_check(keep.current_room == "hearth", "oath gateway returns safely to Last Hearth")
+	var layout: Dictionary = keep.state.layout.duplicate(true)
+
+	await _use("scribe")
+	keep.ui.command.emit("progress/learn")
+	_check(keep.state.progress.abilities.has("kindled_bolt"), "rescued Iven teaches Kindled Bolt at Last Hearth")
+	keep.ui.command.emit("back")
+	await _use("forge")
+	keep.ui.command.emit("progress/buy/longblade")
+	keep.ui.command.emit("progress/temper/longblade")
+	_check(keep.state.progress.gear.has("longblade") and keep.state.progress.ranks.get("longblade") == 1,
+		"marks buy and temper the Ash Longblade")
+	if "--capture-progression" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://forge-smoke.png")
+	keep.ui.command.emit("back")
+	await _key(KEY_I)
+	keep.ui.command.emit("progress/equip/longblade")
+	keep.ui.command.emit("progress/unequip")
+	_check(keep.state.progress.equipped.is_empty(), "inventory supports unequip")
+	keep.ui.command.emit("progress/equip/longblade")
+	_check(keep.store.read().progress.equipped == "longblade", "equipment saves at sanctuary")
+	keep.ui.command.emit("back")
+	await _use("storage")
+	keep.ui.command.emit("progress/store/hearthblade")
+	keep.ui.command.emit("progress/take/hearthblade")
+	keep.ui.command.emit("progress/store/hearthblade")
+	keep.ui.command.emit("progress/bank")
+	var bank: int = keep.state.progress.bank
+	_check(bank > 0 and keep.state.progress.marks == 0 and keep.state.progress.chest.has("hearthblade"),
+		"storage persists banked marks and deposited weapons")
+	keep.ui.command.emit("back")
+
+	await _use("hearth_gateway")
+	keep.ui.command.emit("muster")
+	_check(not keep.state.defeated.has("gatehouse/guard") and keep.state.defeated.has(Encounters.KEEPER_ID),
+		"rally restores ordinary encounters and preserves the Warden victory")
+	foe = await _enter("gatehouse", "guard")
+	if not foe:
+		_finish()
+		return
+	_stage(foe, Vector3(0, 0, 2.05))
+	await _key(KEY_F)
+	await _ticks(27)
+	_check(keep.state.defeated.has("gatehouse/guard"), "tempered Longblade defeats the fresh guard in one heavy strike")
+	await _use("loot/gatehouse/guard")
+
+	fighter = keep.combat.fighter
+	var loose: int = keep.state.progress.marks
 	fighter.hurt_cooldown = 0.0
 	fighter.receive(1000.0, keep.player.global_position)
-	_check(keep.page == "fallen", "lethal damage opens checkpoint recovery")
+	_check(keep.page == "fallen", "lethal damage opens sanctuary recovery")
 	keep.ui.default_focus.pressed.emit()
-	_check(keep.page == "" and keep.combat.fighter.health == 100.0, "death resumes last checkpoint")
-	await _ticks(24)
-	_check(keep.state.items.has("barracks_oath_token") and not keep.combat.placed.has(Encounters.KEEPER_ID),
+	_check(keep.current_room == "hearth" and keep.combat.fighter.health == 100.0, "death returns to Last Hearth fully rested")
+	_check(loose > 0 and keep.state.progress.marks == loose - loose / 2 and keep.state.progress.bank == bank,
+		"death loses half of loose marks and preserves the bank")
+	remove_child(keep)
+	keep.queue_free()
+	await get_tree().process_frame
+	_launch()
+	_check(keep.ui.default_focus.text == "Continue", "fresh game instance offers the saved checkpoint")
+	keep.ui.default_focus.pressed.emit()
+	_check(keep.state.items.has("barracks_oath_token") and keep.state.defeated.has(Encounters.KEEPER_ID),
 		"reloaded objective and defeated Warden stay resolved")
+	_check(keep.state.layout == layout and keep.state.progress.equipped == "longblade"
+		and keep.state.progress.abilities.has("kindled_bolt") and keep.state.progress.chest.has("hearthblade"),
+		"reload preserves graph, equipment, learned ability and storage")
+	var prior: Dictionary = keep.store.read()
+	prior.version = 2
+	prior.erase("progress")
+	Store.write_json(save_path, prior)
+	var migrated: Dictionary = keep.store.read()
+	_check(migrated.version == Store.VERSION and migrated.layout == layout and migrated.progress.unlocks.has("watch_gateway"),
+		"version two checkpoint migrates without losing the layout or earned gateway")
+	migrated.progress.gear = ["invented_weapon"]
+	Store.write_json(save_path, migrated)
+	_check(keep.store.read().is_empty(), "corrupt equipment record fails closed")
 	_finish()
+
+func _launch() -> void:
+	keep = Game.instantiate()
+	keep.store = Store.new(save_path)
+	keep.preferences_path = prefs_path
+	add_child(keep)
+
+func _use(id: String, must_target := true) -> void:
+	var fixture: Node3D = keep.world.fixtures[id]
+	var point := fixture.global_position
+	if id in ["rescue", "scribe", "forge"]:
+		point += Vector3.UP * 0.98
+	var offset := fixture.global_basis.z
+	_place(point + offset * 1.19)
+	_aim(point)
+	await _ticks(3)
+	if must_target:
+		_check(keep.player.target() == fixture, "interact ray reaches " + id)
+	await _key(KEY_E)
 
 func _enter(room_id: String, type: String) -> CharacterBody3D:
 	var group: Node3D = keep.world.room_groups[room_id]

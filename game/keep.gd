@@ -7,6 +7,8 @@ const WorldView = preload("res://game/presentation/world_view.gd")
 const Interface = preload("res://game/ui/interface.gd")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const Preferences = preload("res://game/persistence/preferences.gd")
+const Journal = preload("res://game/progression/journal.gd")
+const SERVICES := ["storage", "forge", "scribe", "hearth_gateway", "watch_gateway"]
 const Arena = preload("res://game/combat/arena.gd")
 
 var store := Store.new()
@@ -31,6 +33,9 @@ var guard_finger := -1
 var touch_origin := Vector2.ZERO
 var notice_seconds := 0.0
 var pointer_guard_ready := true
+var inventory_origin := ""
+var pending_recovery := {}
+var recovery_saved := false
 var current_room := ""
 var map_origin := ""
 
@@ -90,7 +95,7 @@ func _show_page(next: String) -> void:
 	if not Input.is_action_pressed("guard"):
 		pointer_guard_ready = true
 	var can_continue := page in ["title", "fallen"] and not store.read().is_empty()
-	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences)
+	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences, state)
 	if page == "map":
 		ui.map_location.text = "Last visited · " + world.rooms_by_id[current_room].name
 		ui.automap.configure(world, state, player.global_position, -player.global_basis.z, current_room)
@@ -105,6 +110,13 @@ func _command(action: String) -> void:
 			_build_run(checkpoint)
 			_show_page("")
 			_notice("Checkpoint restored.")
+		"inventory":
+			inventory_origin = page
+			_show_page("inventory")
+		"recover":
+			_recover()
+		"travel", "muster":
+			_gateway_action(action)
 		"new":
 			if not FileAccess.file_exists(store.path):
 				_start_new()
@@ -130,7 +142,9 @@ func _command(action: String) -> void:
 		"quit":
 			get_tree().quit()
 		_:
-			if action.begins_with("setting_"):
+			if action.begins_with("progress/"):
+				_progress_action(action)
+			elif action.begins_with("setting_"):
 				_adjust_setting(action.trim_prefix("setting_"))
 
 func _start_new() -> void:
@@ -140,7 +154,7 @@ func _start_new() -> void:
 		return
 	_build_run(initial)
 	_show_page("")
-	_notice("Raise the gate to enter the Forgotten Barracks.", 4.5)
+	_notice("Raise the gate to enter the Barracks. " + Journal.DEATH_RULE, 11.0)
 
 func _back() -> void:
 	match page:
@@ -152,10 +166,15 @@ func _back() -> void:
 			_show_page(settings_origin)
 		"controls":
 			_show_page(controls_origin)
+		"inventory":
+			_show_page(inventory_origin)
 		"map":
 			_show_page(map_origin)
 		"confirm_new":
 			_show_page("title")
+		_:
+			if page in SERVICES:
+				_show_page("")
 
 func _world_interaction(kind: String, id: String) -> void:
 	match kind:
@@ -179,21 +198,28 @@ func _world_interaction(kind: String, id: String) -> void:
 			elif state.items.has("barracks_oath_token"):
 				hint = "You brought back the oath. Rest at the brazier before you leave again."
 			_notice(hint, 6.5)
+		"service":
+			_show_page(id)
+		"rescue":
+			state.progress.rescued.append("iven")
+			state.progress.quests.append("rescue_iven")
+			var scribe: Node3D = world.fixtures.scribe
+			scribe.show()
+			scribe.available = true
+			scribe.collision_layer = 1
+			_notice(Journal.DIALOGUE.rescue, 7.0)
 		"item":
 			state.items.append(id)
+			if id == "barracks_oath_token":
+				state.progress.quests.append("barracks_oath")
+				state.progress.unlocks.append("watch_gateway")
 			_notice({
 				"barracks_oath_token": "Oath Token recovered. Find the shortcut or return through the Cistern.",
 				"iron_key": "Iron Key recovered. It opens the gate to the Dry Cistern.",
 				"reliquary_seal": "You recovered the seal from the hidden reliquary.",
 			}.get(id, "Item recovered."), 5.0)
 		"checkpoint":
-			var updated := state.duplicate(true)
-			updated.checkpoint = id
-			if is_instance_valid(combat):
-				var fighter := combat.fighter
-				updated.combat = Store.COMBAT_DEFAULT.duplicate() if id == "hearth" else {
-					"health": fighter.health, "flasks": fighter.flasks, "charges": fighter.charges,
-				}
+			var updated := _checkpoint(id)
 			if store.write(updated) != OK:
 				_notice("Checkpoint could not be saved.", 4.0)
 				return
@@ -253,6 +279,13 @@ func _input(event: InputEvent) -> void:
 		ui.using_pad = false
 	if event.is_action_pressed("fullscreen") and not OS.has_feature("mobile"):
 		_adjust_setting("fullscreen")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("inventory") and page in ["", "pause", "inventory"]:
+		if page == "inventory":
+			_back()
+		else:
+			_command("inventory")
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("map") and page in ["", "pause", "map"]:
@@ -409,8 +442,79 @@ func _notice(text: String, seconds := 2.7) -> void:
 	notice_seconds = seconds
 
 
+func _checkpoint(destination: String) -> Dictionary:
+	var updated := state.duplicate(true)
+	updated.checkpoint = destination
+	if destination == "hearth":
+		updated.combat = Store.COMBAT_DEFAULT.duplicate()
+	elif is_instance_valid(combat):
+		var fighter := combat.fighter
+		updated.combat = {"health": fighter.health, "flasks": fighter.flasks, "charges": fighter.charges}
+	return updated
+
+func _progress_action(command: String) -> void:
+	if page not in ["inventory", "forge", "storage", "scribe"]:
+		return
+	var at_hearth := world.room_at(player.global_position) == "hearth"
+	var action := command.get_slice("/", 1)
+	var item := command.get_slice("/", 2)
+	var draft: Dictionary = state.progress.duplicate(true)
+	var failure := Journal.change(draft, action, item, at_hearth)
+	if not failure.is_empty():
+		ui.show_error(failure)
+		return
+	if at_hearth:
+		var updated := _checkpoint("hearth")
+		updated.progress = draft
+		if store.write(updated) != OK:
+			ui.show_error("The sanctuary could not save this change.")
+			return
+		state.checkpoint = "hearth"
+		state.combat = updated.combat
+	state.progress = draft
+	_show_page(page)
+
+func _gateway_action(action: String) -> void:
+	if page not in ["hearth_gateway", "watch_gateway"] or not state.progress.unlocks.has("watch_gateway"):
+		return
+	var at_hearth := page == "hearth_gateway"
+	if world.room_at(player.global_position) != ("hearth" if at_hearth else "watch_post"):
+		return
+	var destination := "watch_post" if at_hearth and action == "travel" else "hearth"
+	var updated := _checkpoint(destination)
+	if action == "muster":
+		if not at_hearth:
+			return
+		updated.defeated = updated.defeated.filter(func(id): return id == Journal.WARDEN)
+		updated.progress.claims = updated.progress.claims.filter(func(id): return id == Journal.WARDEN)
+		updated.progress.musters += 1
+	if store.write(updated) != OK:
+		ui.show_error("The gateway could not save your progress.")
+		return
+	_build_run(updated)
+	_show_page("")
+	if action == "muster":
+		_notice("The Barracks have rallied. Depart from Last Hearth.")
+
+func _recover() -> void:
+	if page != "fallen" or pending_recovery.is_empty():
+		return
+	if not recovery_saved and store.write(pending_recovery) != OK:
+		ui.show_error("Recovery could not save. Free some storage and retry.")
+		return
+	var recovered := pending_recovery
+	pending_recovery = {}
+	_build_run(recovered)
+	_show_page("")
+	_notice("Returned to Last Hearth with your surviving marks.")
+
 func _on_hurt(dead: bool) -> void:
 	if dead:
+		pending_recovery = _checkpoint("hearth")
+		pending_recovery.progress.marks -= int(pending_recovery.progress.marks) / 2
+		recovery_saved = store.write(pending_recovery) == OK
 		_show_page("fallen")
+		if not recovery_saved:
+			ui.show_error("Recovery could not save. Free some storage and retry.")
 	else:
 		ui.flash_damage()

@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Expedition = preload("res://game/world/expedition_layout.gd")
-const VERSION := 2
+const Journal = preload("res://game/progression/journal.gd")
+const VERSION := 3
 const DEFAULT_SEED := 180013
 const MAX_SEED := 2147483647
 const COMBAT_DEFAULT := {"health": 100.0, "flasks": 2, "charges": 3}
@@ -16,25 +17,32 @@ static func new_run(seed: int) -> Dictionary:
 	return {
 		"version": VERSION, "seed": seed, "checkpoint": "hearth", "items": [], "doors": [],
 		"layout": Expedition.generate(seed), "visited": ["hearth"],
-		"combat": COMBAT_DEFAULT.duplicate(), "defeated": [],
+		"combat": COMBAT_DEFAULT.duplicate(), "defeated": [], "progress": Journal.fresh(),
 	}
 
 func read() -> Dictionary:
 	var data: Variant = _read_json(path)
 	if valid(data):
 		if data.version == 1:
-			data.version = VERSION
+			data.erase("combat")
+			data.erase("defeated")
 			data.layout = {"version": 1}
 			data.visited = ["hearth"]
 			if data.checkpoint != "hearth":
 				data.visited.append(data.checkpoint)
-		data.version = int(data.version)
+		var needs_journal: bool = data.version != VERSION or not data.has("progress")
+		data.version = VERSION
 		data.seed = int(data.seed)
 		Expedition.normalize(data.layout)
 		if not data.has("combat"):
 			data.combat = COMBAT_DEFAULT.duplicate()
 		if not data.has("defeated"):
 			data.defeated = []
+		if needs_journal:
+			data.progress = Journal.fresh()
+			if data.items.has("barracks_oath_token"):
+				data.progress.quests.append("barracks_oath")
+				data.progress.unlocks.append("watch_gateway")
 		return data
 	return {}
 
@@ -44,7 +52,7 @@ func write(data: Dictionary) -> Error:
 	return write_json(path, data)
 
 static func valid(data: Variant) -> bool:
-	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != VERSION):
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2 and data.get("version") != VERSION):
 		return false
 	var seed: Variant = data.get("seed")
 	if not _number(seed) or seed != floorf(seed) or seed < -MAX_SEED or seed > MAX_SEED:
@@ -59,6 +67,8 @@ static func valid(data: Variant) -> bool:
 				return false
 	if data.version == 1:
 		return true
+	if data.version == VERSION and not Journal.valid(data.get("progress")):
+		return false
 	if not Expedition.validate(data.get("layout")).is_empty() or not data.get("visited") is Array:
 		return false
 	if data.has("defeated"):

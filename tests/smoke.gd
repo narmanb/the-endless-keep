@@ -191,7 +191,7 @@ func _run() -> void:
 	_check(keep.player.position.is_equal_approx(Vector3(0, 0.1, -54.5)), "legacy Watch Post spawn is preserved")
 	await _aim_at(keep.world.fixtures.watch_post)
 	await _key(KEY_E)
-	_check(keep.store.read().version == 2 and keep.store.read().layout.version == 1, "legacy route survives checkpoint upgrade")
+	_check(keep.store.read().version == Store.VERSION and keep.store.read().layout.version == 1, "legacy route survives checkpoint upgrade")
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	file.store_string("{partial")
 	file.close()

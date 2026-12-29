@@ -1,6 +1,7 @@
 extends Node
 
 const Models = preload("res://game/art/combat_models.gd")
+const Journal = preload("res://game/progression/journal.gd")
 const ATTACKS := {
 	"light": {"windup": 0.13, "recovery": 0.32, "cost": 12.0, "hit": 35.0, "reach": 2.27},
 	"heavy": {"windup": 0.39, "recovery": 0.51, "cost": 28.0, "hit": 65.0, "reach": 2.62},
@@ -16,6 +17,7 @@ var health := MAX_HEALTH
 var flasks := MAX_FLASKS
 var charges := 3
 var action := ""
+var queued_attack := {}
 var windup := 0.0
 var recovery := 0.0
 var parry := 0.0
@@ -53,11 +55,13 @@ func request(move: String) -> void:
 		return
 	if not ATTACKS.has(move) or (move == "spell" and charges == 0):
 		return
-	if not explorer.spend_stamina(ATTACKS[move].cost):
+	var strike := Journal.attack(arena.state.progress, move, ATTACKS[move])
+	if not explorer.spend_stamina(strike.cost):
 		arena.report("Too winded to attack.")
 		return
 	action = move
-	windup = ATTACKS[move].windup
+	queued_attack = strike
+	windup = strike.windup
 	arena.noise(explorer.global_position, 7.0)
 
 func guard_started(active: bool) -> void:
@@ -118,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		if windup == 0.0:
 			_release()
 	var guarding: bool = explorer.guarding and windup == 0.0 and dodge_time == 0.0
+	blade.visible = not arena.state.progress.equipped.is_empty()
 	shield.visible = guarding
 	shield.position.y = -0.39 if guarding else -0.68
 	blade.rotation.z = lerp_angle(blade.rotation.z,
@@ -136,7 +141,7 @@ func _release() -> void:
 		arena.sound.play_effect("heal")
 		arena.report("Ember draught restored health.")
 		return
-	var attack: Dictionary = ATTACKS[move]
+	var attack := queued_attack
 	recovery = attack.recovery
 	if move == "spell":
 		charges -= 1

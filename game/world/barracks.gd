@@ -64,6 +64,8 @@ func build(state: Dictionary) -> void:
 			_hearth_fixtures(kit, room, state)
 		elif room.id == "watch_post":
 			_watch_fixtures(kit, room, state)
+		if room.id == ("armory" if legacy else "stores") and not state.progress.rescued.has("iven"):
+			_person(kit, "rescue", "rescue", "Free the trapped scribe", Vector3(-2.22, 0, room.center_z - 2.35))
 		if not legacy:
 			if room.id == plan.key_room:
 				_collectible(kit, Expedition.KEY, "Take the Iron Key",
@@ -409,6 +411,23 @@ func _hearth_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	kit.host.add_child(actor)
 	actor.used.connect(_fixture_used)
 	fixtures[actor.id] = actor
+	kit.coffer(Vector3(0, -0.65, 0), 1.3)
+	_fixture(kit, "storage", "service", "Open the sanctuary chest",
+		Vector3(-4.2, 0.65, room.center_z + 2.0), Vector3(1.6, 1.3, 1.14))
+	_person(kit, "forge", "service", "Trade or temper steel with Mara",
+		Vector3(-3.55, 0, room.center_z - 2.8))
+	var anvil := Vector3(-4.48, 0, room.center_z - 2.10)
+	kit.block(anvil + Vector3.UP * 0.4, Vector3(0.72, 0.8, 0.52), Paint.WOOD)
+	kit.box(anvil + Vector3.UP * 0.82, Vector3(0.52, 0.1, 0.37), Paint.IRON)
+	kit.box(anvil + Vector3.UP * 0.94, Vector3(0.92, 0.17, 0.31), Paint.IRON)
+	kit.box(anvil + Vector3(0.34, 1.03, 0.09), Vector3(0.26, 0.08, 0.12), Paint.BRASS)
+	kit.finish(kit.host)
+	var scribe := _person(kit, "scribe", "service", "Speak to Iven",
+		Vector3(3.65, 0, room.center_z + 3.3))
+	if not state.progress.rescued.has("iven"):
+		scribe.consume()
+	_gateway(kit, "hearth_gateway", Vector3(-3.1, 0, room.center_z + 3.9))
+
 
 func _watch_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	spawns.watch_post = kit.host.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, room.center_z))
@@ -420,6 +439,33 @@ func _watch_fixtures(kit: Kit, room: Dictionary, state: Dictionary) -> void:
 	kit.shrine()
 	_fixture(kit,"watch_post", "checkpoint", "Save at the Watch Post",
 		Vector3(1.85, 0.86, room.center_z - 0.8), Vector3(0.7, 1.72, 0.7))
+
+	_gateway(kit, "watch_gateway", Vector3(-2.12, 0, room.center_z + 2.15))
+
+func _gateway(kit: Kit, id: String, point: Vector3) -> void:
+	kit.box(Vector3.ZERO, Vector3(0.67, 1.52, 0.56), Paint.IRON)
+	kit.crest(Vector3(0, 0.12, 0.32), 0.22, 1.0)
+	_fixture(kit, id, "service", "Inspect the oath gateway",
+		point + Vector3.UP * 0.82, Vector3(0.69, 1.64, 0.62))
+
+func _person(kit: Kit, id: String, kind: String, label: String, point: Vector3) -> Fixture:
+	var actor := Fixture.new()
+	actor.id = id
+	actor.kind = kind
+	actor.caption = label
+	actor.position = point
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.76
+	collider.shape = capsule
+	collider.position.y = 0.88
+	actor.add_child(collider)
+	kit.host.add_child(actor)
+	Models.creature(actor, "pilgrim", 0.9)
+	actor.used.connect(_fixture_used)
+	fixtures[id] = actor
+	return actor
 
 func _fixture(kit: Kit, id: String, kind: String, label: String, point: Vector3, size: Vector3) -> Fixture:
 	var fixture := Fixture.new()
@@ -448,7 +494,7 @@ func _fixture_used(fixture: Fixture) -> void:
 	match fixture.kind:
 		"door":
 			fixture.raise_gate()
-		"item":
+		"item", "rescue":
 			fixture.consume()
 	interacted.emit(fixture.kind, fixture.id)
 

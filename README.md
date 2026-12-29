@@ -12,11 +12,12 @@ Open `project.godot` and run the main scene, or run `godot --path .`. Start a ne
 | Light and heavy strike | Left click, right click or F | RB, RT | Tap or hold STRIKE |
 | Guard and dodge | Q, Space | LB, B | GUARD, DODGE |
 | Bolt and healing | R, H | X, D-pad Up | BOLT, HEAL |
+| Inventory | I | Pause menu | Pause menu |
 | Automap | M | Y | MAP |
 | Pause and resume | Esc | Start | PAUSE and Resume |
 | Fullscreen | F11 | Settings | |
 
-Rest at the Last Hearth checkpoint to refill draughts and bolts. See the [combat guide](docs/COMBAT.md) for enemy tells and recovery. Mobile shows touch controls by default. Desktop lets you enable the touch overlay in Settings. Settings also offers look sensitivity, camera sway, interface scale, and 180p, 360p, 540p, and native world rendering. The HUD renders separately at window resolution.
+Rest at the Last Hearth checkpoint to refill draughts and bolts. Spend ember marks at Mara’s forge, store gear and marks in the sanctuary chest, and learn Kindled Bolt from Iven after his rescue. [Progression guide](docs/PROGRESSION.md) See the [combat guide](docs/COMBAT.md) for enemy tells and recovery. Mobile shows touch controls by default. Desktop lets you enable the touch overlay in Settings. Settings also offers look sensitivity, camera sway, interface scale, and 180p, 360p, 540p, and native world rendering. The HUD renders separately at window resolution.
 
 ## Verification
 

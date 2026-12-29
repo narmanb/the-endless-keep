@@ -7,7 +7,8 @@
 | 2. Visual foundation | Complete | Reusable castle kit in play. Last Hearth, Gatehouse and Dry Cistern inspected in motion at 180p and 360p. The [art bible](ART_BIBLE.md) includes reference captures, working settings and creature standards. |
 | 3. Dungeon generation and navigation | Complete | Seeded graph, key-dependent route, shortcut, hidden reliquary, automap and checkpoint compatibility. |
 | 4. Combat and creatures | Complete | Melee, guard, dodge, bolts and draughts, three creature archetypes, the Warden, a floor trap and recovery. |
-| 5. Sanctuary, inventory and progression | Next | Sol 6.2 Medium. |
-| 6–9 | Pending | See [master plan](MASTER_PLAN.md). |
+| 5. Sanctuary, inventory and progression | Complete | Last Hearth services, loot, equipment, rescue, gateways and checkpoint recovery. |
+| 6. Content production and atmosphere | Next | Astra 6.3 High. |
+| 7–9 | Pending | See [master plan](MASTER_PLAN.md). |
 
 See [generation and navigation](GENERATION.md) for route and validation details. Real Android touch, handheld performance, Windows testing and exports remain pending.

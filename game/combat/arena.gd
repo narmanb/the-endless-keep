@@ -3,6 +3,8 @@ extends Node3D
 signal reported(text: String)
 signal player_hurt(dead: bool)
 
+const Fixture = preload("res://game/world/fixture.gd")
+const Journal = preload("res://game/progression/journal.gd")
 const Creature = preload("res://game/combat/creature.gd")
 const Fighter = preload("res://game/combat/fighter.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
@@ -38,6 +40,39 @@ func _ready() -> void:
 		trap.arena = self
 		world.room_groups.hoist.add_child(trap)
 		trap.position = Vector3(0, 0.02, 0.64)
+
+	for id: String in state.defeated:
+		if not state.progress.claims.has(id):
+			_drop(id)
+
+func _drop(id: String) -> void:
+	var room: String = id.get_slice("/", 0)
+	var amount := Journal.reward(int(state.seed), id)
+	if amount == 0 or not world.room_groups.has(room):
+		return
+	var group: Node3D = world.room_groups[room]
+	var drop := Fixture.new()
+	drop.caption = "Collect %d ember marks" % amount
+	drop.id = id
+	drop.position = Vector3(-1.03 if id.ends_with("/scavenger") else 1.08,
+		0.58, world.rooms_by_id[room].center_z + 0.48)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.36, 0.44, 0.36)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	drop.add_child(collider)
+	drop.collision_layer = 8
+	Models.taper(drop, Vector3.ZERO, 0.15, 0.11, 0.19, Models.GOLD, 6)
+	Models.box(drop, Vector3(0, 0.09, 0), Vector3(0.22, 0.03, 0.21), Models.FIRE)
+	group.add_child(drop)
+	world.fixtures["loot/" + id] = drop
+	drop.used.connect(func(fixture):
+		if state.progress.claims.has(id):
+			return
+		state.progress.claims.append(id)
+		state.progress.marks += amount
+		fixture.consume()
+		report("Recovered %d ember marks." % amount))
 
 func _physics_process(delta: float) -> void:
 	room_id = world.room_at(explorer.global_position)
@@ -122,6 +157,7 @@ func defeated(foe: Creature) -> void:
 		tracked = null
 	if not state.defeated.has(foe.id):
 		state.defeated.append(foe.id)
+		_drop(foe.id)
 	report("%s defeated" % foe.stats.name)
 
 func noise(at: Vector3, reach: float) -> void:

@@ -42,6 +42,7 @@ func _ready() -> void:
 	head.add_child(camera)
 	camera.make_current()
 	aim = RayCast3D.new()
+	aim.collision_mask = 1 | 4 | 8
 	aim.target_position = Vector3.FORWARD * REACH
 	aim.add_exception(self)
 	head.add_child(aim)

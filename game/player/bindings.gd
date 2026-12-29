@@ -10,7 +10,7 @@ static func install() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"sprint": [KEY_SHIFT], "interact": [KEY_E], "pause": [KEY_ESCAPE],
-		"map": [KEY_M], "fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
+		"inventory": [KEY_I], "map": [KEY_M], "fullscreen": [KEY_F11], "attack": [], "guard": [KEY_Q],
 		"heavy": [KEY_F], "dodge": [KEY_SPACE], "spell": [KEY_R], "heal": [KEY_H],
 	}
 	for action: String in keys:

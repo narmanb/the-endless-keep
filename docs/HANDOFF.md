@@ -42,3 +42,11 @@ Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` for that si
 The Hearthblade uses a tapered steel mesh with a diamond cross-section, narrow guard and dark grip. The held blade sits low and angled. A quick forward attack selects a thrust, including with the touch movement zone. Slower movement selects a slash. Both attacks still support the existing light and heavy inputs. The thrust aims more narrowly, and regular sword attacks have a shorter reach than in test1.
 
 The weapon fit uses checks along the blade, guard and hand to keep the visible sword on the near side of solid geometry. The passage roof and portal lintels now have separate undersides to avoid flicker where they overlap. The first-passage test pushes the player into both walls in the Hearth-to-Gatehouse connector and verifies the two attack selections. The Android appearance of the reported wall and ceiling issues still needs a phone test.
+
+## 0.9.1-test3 · sword handling
+
+Android version code 5. The new Hearthblade uses a 1.27 m blade, a recessed fuller, swept guard and a separate gloved wrist and sleeve. The point and guard extend beyond the frame at level aim. Looking down reveals the guard. The slash passes through the aim point from high right to low left and recovers below the target. Moving quickly forward still selects a thrust, now with a straight withdrawal before the wrist turns.
+
+Light attacks reach contact at 0.32 s and take 0.89 s in total. Heavy attacks reach contact at 0.54 s and take 1.31 s in total. Touch measures these times from release. Damage, target selection, reach and save format are unchanged from test2.
+
+Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` to check framing, edge travel, thrust recovery, input selection, attack lockout and both passage walls. The two expedition seeds, 96 combat checks, navigation, generation, atmosphere and display tests passed. A 1040 × 480 Godot capture shows the pitch change, light and heavy cuts, and a forward thrust. Physical Android testing remains open, including the first passage and the feel of combat against live opponents.

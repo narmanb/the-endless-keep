@@ -1,5 +1,8 @@
 extends SceneTree
 
+const Motion = preload("res://game/combat/sword_motion.gd")
+const Sword = preload("res://game/art/hearthblade.gd")
+const Fighter = preload("res://game/combat/fighter.gd")
 const Game = preload("res://game/keep.tscn")
 const Store = preload("res://game/persistence/checkpoints.gd")
 
@@ -16,7 +19,7 @@ func _run() -> void:
 	var midpoint: Vector3 = (link.start + link.end) / 2.0
 	var forward: Vector3 = (link.end - link.start).normalized()
 	var right := forward.cross(Vector3.UP)
-	var passed := true
+	var passed := _check_poses()
 	for side in [-1.0, 1.0]:
 		game.player.place(Transform3D(Basis.IDENTITY, midpoint + Vector3.UP * 0.1))
 		var direction: Vector3 = (right * side + forward * 0.12).normalized()
@@ -34,7 +37,11 @@ func _run() -> void:
 	var fighter: Node = game.combat.fighter
 	fighter.request("light")
 	passed = passed and fighter.action == "light" and not fighter.thrusting
-	for frame in 32:
+	for frame in 28:
+		await physics_frame
+	fighter.request("heavy")
+	passed = passed and fighter.action.is_empty() and fighter.recovery > 0.0
+	for frame in 28:
 		await physics_frame
 	Input.action_press("move_forward")
 	for frame in 13:
@@ -46,3 +53,37 @@ func _run() -> void:
 	game.free()
 	DirAccess.remove_absolute(path)
 	quit(0 if passed else 1)
+
+func _check_poses() -> bool:
+	var carry := Motion.carry(0.0, Vector3.ZERO)
+	var down := Motion.carry(-0.85, Vector3.ZERO)
+	var half_height := tan(deg_to_rad(76.0 / 2.0))
+	var tip := carry * (Vector3.UP * Sword.LENGTH)
+	if carry.origin.y > carry.origin.z * half_height or tip.y < -tip.z * half_height:
+		return false
+	if down.origin.y < down.origin.z * half_height:
+		return false
+	for kind: String in ["light", "heavy"]:
+		var attack: Dictionary = Fighter.ATTACKS[kind]
+		var impact: float = attack.windup
+		var duration: float = impact + attack.recovery
+		var heavy := kind == "heavy"
+		var before := Motion.slash(carry, impact - 0.08, impact, duration, heavy)
+		var contact := Motion.slash(carry, impact, impact, duration, heavy)
+		var after := Motion.slash(carry, impact + 0.08, impact, duration, heavy)
+		var travel := (after * Vector3.UP) - (before * Vector3.UP)
+		if travel.x > -1.1 or travel.y > -1.0 or travel.normalized().dot(contact.basis.x) < 0.96:
+			return false
+		var middle := contact * (Vector3.UP * 0.64)
+		if Vector2(middle.x, middle.y).length() > 0.10:
+			return false
+		var stab := Motion.thrust(carry, impact, impact, duration)
+		var pull := Motion.thrust(carry, impact + attack.recovery * 0.35, impact, duration)
+		if stab.basis.x.dot(pull.basis.x) < 0.98 or pull.origin.z <= stab.origin.z:
+			return false
+		if not Motion.thrust(carry, duration, impact, duration).is_equal_approx(carry):
+			return false
+		if not Motion.slash(carry, duration, impact, duration, heavy).is_equal_approx(carry):
+			return false
+	print("PASS framing, edge direction, follow-through and thrust recovery")
+	return true

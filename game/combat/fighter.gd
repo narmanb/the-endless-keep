@@ -1,10 +1,12 @@
 extends Node
 
 const Models = preload("res://game/art/combat_models.gd")
+const Sword = preload("res://game/art/hearthblade.gd")
+const Motion = preload("res://game/combat/sword_motion.gd")
 const Journal = preload("res://game/progression/journal.gd")
 const ATTACKS := {
-	"light": {"windup": 0.13, "recovery": 0.32, "cost": 12.0, "hit": 35.0, "reach": 2.04},
-	"heavy": {"windup": 0.39, "recovery": 0.51, "cost": 28.0, "hit": 65.0, "reach": 2.23},
+	"light": {"windup": 0.32, "recovery": 0.57, "cost": 12.0, "hit": 35.0, "reach": 2.04},
+	"heavy": {"windup": 0.54, "recovery": 0.77, "cost": 28.0, "hit": 65.0, "reach": 2.23},
 	"spell": {"windup": 0.26, "recovery": 0.46, "cost": 20.0, "hit": 44.0, "reach": 11.0},
 }
 const MAX_HEALTH := 100.0
@@ -30,15 +32,15 @@ var swing_kind := ""
 var thrusting := false
 var swing_duration := 0.0
 var swing_clock := 0.0
+var sleeve: Node3D
 var blade_mount: Node3D
 
 func _ready() -> void:
 	blade_mount = Models.pivot(explorer.camera, Vector3.ZERO)
 	blade = Models.pivot(blade_mount, Vector3.ZERO)
 	shield = Models.pivot(explorer.camera, Vector3(-0.48, -0.61, -0.62))
-	Models.hearthblade(blade)
-	Models.box(blade, Vector3(0, -0.15, 0.015), Vector3(0.119, 0.145, 0.113), Models.LINEN)
-	Models.box(blade, Vector3(0.05, -0.34, 0.085), Vector3(0.15, 0.30, 0.135), Models.LINEN, -0.25)
+	Sword.build(blade)
+	sleeve = Sword.sleeve(blade_mount)
 	Models.buckler(shield)
 	shield.hide()
 
@@ -145,38 +147,26 @@ func _physics_process(delta: float) -> void:
 	_pose_blade(delta, guarding)
 
 func _pose_blade(delta: float, guarding: bool) -> void:
-	var carry := Vector3(0.43, -0.62, -0.77)
-	var carry_angle := Vector3(-0.63, 1.02, -0.26)
-	var grip := carry
-	var pose := carry_angle
+	var rest := Motion.carry(explorer.head.rotation.x, explorer.camera.position)
+	var pose := rest
 	if swing_clock > 0.0:
 		swing_clock = maxf(0.0, swing_clock - delta)
 		var elapsed := swing_duration - swing_clock
 		var impact: float = ATTACKS[swing_kind].windup
-		var heavy := swing_kind == "heavy"
-		var chamber := Vector3(0.59, -0.19 if heavy else -0.38, -0.57)
-		var chamber_angle := Vector3(-0.22, 0.53, -0.9)
-		var contact := Vector3(-0.27, -0.48 if heavy else -0.38, -0.91)
-		var contact_angle := Vector3(-0.59, 0.35, 1.06 if heavy else 1.35)
 		if thrusting:
-			chamber = Vector3(0.44, -0.55, -0.51)
-			chamber_angle = Vector3(-1.20, 0.85, 0.12)
-			contact = Vector3(0.12, -0.26, -1.02)
-			contact_angle = Vector3(-1.46, 0.68, 0.18)
-		if elapsed < impact:
-			var draw := smoothstep(0.0, 0.44, elapsed / impact)
-			var strike := smoothstep(0.44, 1.0, elapsed / impact)
-			grip = carry.lerp(chamber, draw).lerp(contact, strike)
-			pose = carry_angle.lerp(chamber_angle, draw).lerp(contact_angle, strike)
+			pose = Motion.thrust(rest, elapsed, impact, swing_duration)
 		else:
-			var retract := smoothstep(0.0, swing_duration - impact, elapsed - impact)
-			grip = contact.lerp(carry, retract)
-			pose = contact_angle.lerp(carry_angle, retract)
+			pose = Motion.slash(rest, elapsed, impact, swing_duration, swing_kind == "heavy")
 	if guarding or dodge_time > 0.0:
-		grip.y -= 0.24
-	blade.position = grip
-	blade.rotation = pose
+		pose.origin.y -= 0.24
+	blade.transform = pose
+	var wrist := pose * Vector3(0, -0.14, 0)
+	var elbow := Vector3(0.42, -0.62, -0.06)
+	var arm := wrist - elbow
+	var right := arm.cross(Vector3.BACK).normalized()
+	sleeve.transform = Transform3D(Basis(right, arm, right.cross(arm).normalized()), elbow)
 	_clear_weapon_from_wall()
+	sleeve.visible = blade.visible
 
 func _clear_weapon_from_wall() -> void:
 	# Scale the pose about the eye so the whole silhouette stays on our side of stone.
@@ -187,9 +177,9 @@ func _clear_weapon_from_wall() -> void:
 	var space: PhysicsDirectSpaceState3D = explorer.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(eye, eye, 1, [explorer.get_rid()])
 	var clearance := 1.0
-	for sample: Vector3 in [Vector3(0, 1.04, 0), Vector3(-0.08, 0.48, 0),
+	for sample: Vector3 in [Vector3(0, Sword.LENGTH, 0), Vector3(-0.08, 0.48, 0),
 			Vector3(0.08, 0.48, 0), Vector3(-0.18, 0, 0), Vector3(0.18, 0, 0),
-			Vector3(0.12, -0.49, 0.14)]:
+			Vector3(0, -0.31, 0), Vector3(0, -0.14, 0.08)]:
 		query.to = blade.to_global(sample)
 		var obstruction := space.intersect_ray(query)
 		if not obstruction.is_empty():

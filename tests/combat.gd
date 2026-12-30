@@ -55,6 +55,8 @@ func _run() -> void:
 	mouse.pressed = true
 	Input.parse_input_event(mouse)
 	await _ticks(12)
+	_check(foe.health == start_health, "a light strike does no damage while drawing back")
+	await _ticks(11)
 	_check(foe.health < start_health and keep.player.stamina < 100.0, "mouse light strike damages guard and costs stamina")
 	await _ticks(32)
 
@@ -101,7 +103,7 @@ func _run() -> void:
 	await _ticks(24)
 	await _touch_attack(touch_point, false)
 	_check(fighter.action == "heavy", "holding touch strike queues the heavy attack")
-	await _ticks(28)
+	await _ticks(36)
 	_check(keep.state.defeated.has("gatehouse/guard"), "heavy strike defeats the guard")
 	await _use("loot/gatehouse/guard")
 	var guard_marks: int = keep.state.progress.marks
@@ -119,9 +121,9 @@ func _run() -> void:
 	await _ticks(4)
 	var outside_reach_health: float = foe.health
 	await _key(KEY_F)
-	await _ticks(25)
-	_check(foe.health == outside_reach_health, "a heavy slash misses an enemy three meters away")
-	await _ticks(33)
+	await _ticks(36)
+	_check(fighter.action == "" and fighter.recovery > 0.0 and foe.health == outside_reach_health, "a heavy slash misses an enemy three meters away")
+	await _ticks(47)
 	_stage(foe, Vector3(0, 0, 3.0))
 	await _ticks(4)
 	var charges: int = fighter.charges
@@ -207,9 +209,9 @@ func _run() -> void:
 	_stage(foe, Vector3(0, 0, 2.05))
 	for attack_index in 3:
 		await _key(KEY_F)
-		await _ticks(25)
+		await _ticks(36)
 		if attack_index < 2:
-			await _ticks(34)
+			await _ticks(47)
 			_stage(foe, Vector3(0, 0, 2.05))
 			fighter.explorer.restore_stamina()
 	_check(keep.state.defeated.has(Encounters.KEEPER_ID), "heavy strikes during recovery defeat mini-boss")
@@ -273,7 +275,7 @@ func _run() -> void:
 		return
 	_stage(foe, Vector3(0, 0, 2.05))
 	await _key(KEY_F)
-	await _ticks(27)
+	await _ticks(36)
 	_check(keep.state.defeated.has("gatehouse/guard"), "tempered Longblade defeats the fresh guard in one heavy strike")
 	await _use("loot/gatehouse/guard")
 

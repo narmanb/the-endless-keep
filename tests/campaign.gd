@@ -1,7 +1,7 @@
 extends "res://tests/expedition.gd"
 
-# Plays every region to the crown with real damage, one life at a time, then
-# turns the Keep. Reports the toll so balance changes can be compared.
+# Plays from the title to the crown with real damage. A near death refills
+# health and is counted. Reports the toll so balance changes can be compared.
 const Journal = preload("res://game/progression/journal.gd")
 var deaths := 0
 var toll := {}
@@ -51,7 +51,7 @@ func _run() -> void:
 	await _follow(["nave", "font", "bindery"])
 	await _use_fixture("ledger")
 	await _follow(["index"])
-	await _use_fixture(["Ash", "Glass", "Salt"][posmod(test_seed, 3)])
+	await _use_fixture(["Ash", "Glass", "Salt"][posmod(int(keep.state.seed), 3)])
 	await _walk_to(keep.world.room_groups.index.to_global(Vector3(1.04, 0, -2.93)))
 	await _follow(["stacks"])
 	await _use_fixture("last_page")

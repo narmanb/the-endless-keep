@@ -16,7 +16,6 @@ func _run() -> void:
 	keep.state.doors.append("barracks_gate")
 	var arena: Node3D = keep.combat
 	var fighter: Node = arena.fighter
-	var marks: int = keep.state.progress.marks
 
 	var acolyte := await _summon("acolyte", "crossing")
 	_stage(acolyte, Vector3(0, 0, 3.4))
@@ -165,7 +164,86 @@ func _run() -> void:
 	_check(seen.size() >= 4, "rallies change who holds a room")
 	_check(Encounters.strength("guard", 2).health > 78 and Encounters.TYPES.guard.health == 78, "depth hardens a copy of the stats")
 	_check(Journal.reward(1, "a/guard", 2) > Journal.reward(1, "a/guard"), "deeper foes pay more")
-	_check(marks >= 0, "journal intact")
+	var marked := {}
+	var rally := {"seed": 1, "progress": {"musters": 2}}
+	for i in 300:
+		rally.seed = i
+		marked[Encounters.elite("crossing/guard", rally)] = int(marked.get(Encounters.elite("crossing/guard", rally), 0)) + 1
+	_check(marked.size() == 4 and marked[""] > 180, "a rally marks a few foes in three ways")
+	rally.progress.musters = 0
+	_check(Encounters.elite("crossing/guard", rally).is_empty() and Encounters.elite("watch_post/keeper", {"seed": 1, "progress": {"musters": 9}}).is_empty(),
+		"first garrisons and bosses are never marked")
+
+	# Coffers. Every corner must be reachable, not only the five in this route.
+	var Caches = keep.world.Caches
+	for room_id: String in Caches.CORNERS:
+		var group: Node3D = keep.world.room_groups[room_id]
+		var spot: Vector3 = Caches.CORNERS[room_id]
+		var corner := group.to_global(Vector3(spot.x, 0.36, spot.y))
+		var stand := corner + group.global_basis * Basis(Vector3.UP, spot.z) * Vector3(0, 0, 1.25)
+		var query := PhysicsShapeQueryParameters3D.new()
+		var body := CapsuleShape3D.new()
+		body.radius = 0.30
+		body.height = 1.6
+		query.shape = body
+		query.transform.origin = Vector3(stand.x, 1.0, stand.z)
+		query.collision_mask = 1
+		query.exclude = [keep.player.get_rid()]
+		_check(arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "room to stand at the coffer in " + room_id)
+		var lid := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.94, 0.60, 0.60)
+		lid.shape = box
+		lid.transform = Transform3D(group.global_basis * Basis(Vector3.UP, spot.z), corner + Vector3.UP * 0.06)
+		lid.collision_mask = 1
+		var blocking := arena.get_world_3d().direct_space_state.intersect_shape(lid, 4).filter(func(hit): return not keep.world.fixtures.values().has(hit.collider))
+		_check(blocking.is_empty(), "coffer clears the walls in " + room_id)
+	if capture:
+		keep.state.progress.musters = 3
+		_place(keep.world.room_groups.crossing.to_global(Vector3(0, 0, 3.4)))
+		await _ticks(2)
+		for index in 3:
+			var kind: String = ["guard", "acolyte", "hound"][index]
+			for salt in 200:
+				keep.state.seed = salt
+				if Encounters.elite("crossing/" + kind, keep.state) == Encounters.ELITES.keys()[index]:
+					break
+			for old in arena.creatures.duplicate():
+				_dismiss(old)
+			await _ticks(2)
+			arena._try_spawn(keep.world.rooms_by_id.crossing, kind, "crossing/" + kind, 0)
+			var foe: CharacterBody3D = arena.creatures.back()
+			_stage(foe, Vector3(0, 0, 2.6))
+			foe.timer = 0.6
+			await _portrait(foe, "elite-" + kind)
+			_dismiss(foe)
+		keep.state.seed = 314159
+		keep.state.progress.musters = 0
+	var opened := 0
+	for room_id: String in Caches.chosen(keep.state):
+		var held: int = keep.state.progress.marks
+		var charms: int = keep.state.progress.get("charms", []).size()
+		if room_id == Caches.chosen(keep.state)[0]:
+			var coffer: Node3D = keep.world.fixtures["chest/" + room_id]
+			_place(coffer.global_position + coffer.global_basis.z * 1.9)
+			_aim(coffer.global_position)
+			await _portrait(null, "chest")
+		await _use("chest/" + room_id)
+		opened += 1
+		if room_id == Caches.chosen(keep.state)[0]:
+			await _portrait(null, "chest-open")
+		_check(keep.state.progress.marks > held or keep.state.progress.charms.size() > charms, "coffer in %s gives something" % room_id)
+	_check(opened == 5 and keep.state.progress.charms.size() == 2 and not keep.state.progress.charm.is_empty(), "two of five coffers hold charms and the first is worn")
+	_check(Journal.valid(JSON.parse_string(JSON.stringify(keep.state.progress))), "charms and coffers survive a checkpoint")
+	var record: Dictionary = keep.state.progress.duplicate(true)
+	record.charms = Journal.CHARMS.keys()
+	record.charm = "hounds_tooth"
+	record.equipped = "hearthblade"
+	_check(is_equal_approx(Journal.attack(record, "light", fighter.ATTACKS.light).cost, 9.0), "Hound’s Tooth saves stamina")
+	Journal.change(record, "charm", "hounds_tooth", false)
+	_check(record.charm.is_empty() and Journal.valid(record), "charms come off")
+	record.charm = "invented"
+	_check(not Journal.valid(record), "an unknown charm fails closed")
 	_finish()
 
 func _summon(type: String, room_id: String) -> CharacterBody3D:

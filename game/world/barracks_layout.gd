@@ -36,8 +36,8 @@ const TEMPLATES := [
 ]
 
 const DETAILS := {
-	"descent": {"tags": ["optional", "entrance"], "difficulty": 1, "landmark": "Falling treads"},
-	"court": {"tags": ["optional"], "difficulty": 2, "landmark": "A hearth on the ceiling"},
+	"descent": {"tags": ["optional", "entrance"], "difficulty": 2, "landmark": "Falling treads"},
+	"court": {"tags": ["optional"], "difficulty": 4, "landmark": "A hearth on the ceiling"},
 	"other_hearth": {"tags": ["optional", "safe", "checkpoint"], "difficulty": 0, "landmark": "Second brazier"},
 	"throne": {"tags": ["optional", "objective"], "difficulty": 3, "landmark": "Unlit sun"},
 	"choristers_vault": {"tags": ["optional", "secret"], "difficulty": 0, "landmark": "The silent choir"},

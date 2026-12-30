@@ -11,6 +11,7 @@ const Encounters = preload("res://game/combat/encounters.gd")
 const Models = preload("res://game/art/combat_models.gd")
 const Dressing = preload("res://game/art/barracks_kit.gd")
 const Wings = preload("res://game/world/wings.gd")
+const Caches = preload("res://game/world/caches.gd")
 const Inverted = preload("res://game/world/inverted.gd")
 const Belfry = preload("res://game/world/belfry.gd")
 const SKY = preload("res://game/art/twilight.gdshader")
@@ -82,6 +83,7 @@ func build(state: Dictionary) -> void:
 			_watch_fixtures(kit, room, state)
 		if room.dress in ["tidal", "shelves"]:
 			Wings.install(self, kit, room, state)
+		Caches.install(self, kit, room, state)
 		if room.dress == "inverted":
 			Inverted.install(self, kit, room, state)
 		if plan.version >= Expedition.PASSAGE_LAW:

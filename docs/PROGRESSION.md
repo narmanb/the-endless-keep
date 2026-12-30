@@ -10,6 +10,18 @@ Open Inventory with **I** or from the pause menu. Read item descriptions, equip 
 
 ![Mara’s forge and a tempered Longblade during the rendered progression test](captures/forge.png)
 
+## Weapons, lessons and charms
+
+- Mara also sells the Vigil Spear (34 marks) and the Gallows Maul (52). The King's crown yields the Kingsbrand.
+- Iven sells six lessons once rescued: Sword Ward 20, Long Breath 22, Riposte 24, Opportunist 28, Ember Thirst 32 and Third Draught 38. Kindled Bolt stays free.
+- Five of ten possible corners hold a coffer. Two of the five hold a charm until all seven are found. Wear one charm at a time from Inventory. Coffers stay open after a rally.
+
+## Turning the Keep
+
+Take the unlit crown to the Last Hearth gateway and choose **Turn the Keep**. This saves a new route one depth further down. Marks, bank, weapons, ranks, lessons, charms, Iven, both laws and the Bellheart carry over. Keys, relics, doors, quests, defeats and the map reset. Each depth allows two more temper ranks. A save on an older layout can turn once it holds both the Tide Pearl and the last page.
+
+Optional journal fields `depth`, `charms` and `charm` default to zero and empty, so older version 3 checkpoints load unchanged.
+
 ## Recovery and saves
 
 Falling returns you to Last Hearth at full strength. Lose half your loose marks, rounded down. Banked marks, gear, skills, rescued NPCs, quest items, discovered routes and defeats carry forward. A failed recovery write leaves the recovery screen available for retry without applying a second penalty.

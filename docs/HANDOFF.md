@@ -66,3 +66,13 @@ Settings → Graphics cycles resolution (144p to 1080p and Native), Style, Art, 
 Left out: Calm Distance and the Ground modes only affect outdoor distances, and FX Check and Flat are diagnostics. Voxel Paint, ASCII World, Living Painting and the paper, glass, woodblock and ink styles are separate renderers tied to the valley, most of them not in Godot.
 
 Run `godot --headless --fixed-fps 60 tests/impact.tscn -- --seed=314159` for reactions and `godot --fixed-fps 60 --script tests/looks.gd` on a display for graphics. Pass `--capture` to the first on a display to write frames. 4x renders and Van Gogh are the heaviest options. Nothing here has been measured on a phone.
+
+## 0.9.1-test6 · garrison, Inverted Keep and depth
+
+Android version code 8. The owner asked for more content in general.
+
+- Four new foes including a final boss, a Warden lunge, marked foes and mixed garrisons after a rally. [Combat](COMBAT.md#later-foes)
+- Three weapons, six lessons, seven charms and seeded coffers. The mid-swing sword block is the Sword Ward lesson. [Progression](PROGRESSION.md#weapons-lessons-and-charms)
+- The Inverted Keep, layout 6, and an endless loop through **Turn the Keep**. [Generation](GENERATION.md#the-inverted-keep)
+
+Automated tests cover rules and reachability. Balance is untested by a person, especially the King, marks income and depth scaling. The sandbox build uses the package `com.narmanb.endlesskeep.test` and a throwaway key, so it installs beside builds signed with the original key.

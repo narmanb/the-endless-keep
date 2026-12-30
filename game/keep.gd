@@ -220,6 +220,8 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(world.bells.ring(id, state), 5.0)
 		"catalogue":
 			_notice(Barracks.Wings.read_index(world, state, id), 7.0)
+		"chest":
+			_notice(Barracks.Caches.open(world, id, state), 7.0)
 		"note":
 			_notice("By order: no fire is to be lit in the Court Above. He can smell it. Bring the pearl if you mean to end him.", 9.0)
 		"inscription":
@@ -254,11 +256,9 @@ func _world_interaction(kind: String, id: String) -> void:
 				"warden": "Defeat the Cinder Warden to claim the Oath Token.",
 			}.get(id, "Recover the Oath Token at the Watch Post to open this gate."))
 		"talk":
-			var hint := "Raise the gate and take the side path by the Four Arches to find the Iron Key."
+			var hint := Journal.tender_line(state)
 			if world.legacy:
 				hint = "The Watch Post is beyond the Dry Cistern. You can save there."
-			elif state.items.has("barracks_oath_token"):
-				hint = "You brought back the oath. Rest at the brazier before you leave again."
 			_notice(hint, 6.5)
 		"service":
 			_show_page(id)
@@ -600,7 +600,7 @@ func _gateway_action(action: String) -> void:
 		if not at_hearth:
 			return
 		updated.defeated = updated.defeated.filter(func(id): return id in Journal.LASTING)
-		updated.progress.claims = updated.progress.claims.filter(func(id): return id in Journal.LASTING)
+		updated.progress.claims = updated.progress.claims.filter(func(id): return id in Journal.LASTING or id.begins_with("chest/"))
 		updated.progress.musters += 1
 	if store.write(updated) != OK:
 		ui.show_error("The gateway could not save your progress.")

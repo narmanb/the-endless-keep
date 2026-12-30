@@ -24,12 +24,51 @@ const PERKS := {
 	"ember_thirst": {"name": "Ember Thirst", "price": 32, "description": "Each foe you defeat restores 8 health."},
 	"third_draught": {"name": "Third Draught", "price": 38, "description": "Carry one more draught. Refill at Last Hearth."},
 }
+# Found in coffers. Wear one at a time.
+const CHARMS := {
+	"coal_heart": {"name": "Coal Heart", "description": "Take 15% less damage."},
+	"hounds_tooth": {"name": "Hound’s Tooth", "description": "Attacks cost a quarter less stamina."},
+	"glass_bell": {"name": "Glass Bell", "description": "The window for a perfect guard is half again as long."},
+	"gravediggers_coin": {"name": "Gravedigger’s Coin", "description": "Fallen foes leave a third more marks."},
+	"pilgrims_nail": {"name": "Pilgrim’s Nail", "description": "Walk and run 10% faster."},
+	"black_wick": {"name": "Black Wick", "description": "Ember bolts deal 45% more damage."},
+	"mourning_ring": {"name": "Mourning Ring", "description": "Below 40 health, melee deals 35% more damage."},
+}
 const DEATH_RULE := "Falling returns you to Last Hearth. You lose half your loose marks, rounded down. Banked marks, gear, discoveries and quest progress are kept."
 const DIALOGUE := {
 	"smith": "Mara the smith · Bring me marks and I’ll give your steel a better edge.",
 	"scribe": "Iven the scribe · I can teach you to feed a hotter ember into your bolt.",
 	"rescue": "Iven the scribe · I thought the Barracks had forgotten me. I’ll take the old passages to Last Hearth.",
 }
+
+static func smith_line(run: Dictionary) -> String:
+	if int(run.progress.get("depth", 0)) > 0:
+		return "Mara the smith · Same courtyard, different walls. The coals burn hotter down here. I can push your steel further."
+	if run.items.has("unlit_crown"):
+		return "Mara the smith · That’s his crown. I forged the rivets. Don’t set it down near my fire."
+	if run.items.has("barracks_oath_token"):
+		return "Mara the smith · You put the Warden down with that? Give it here. We can do better."
+	return DIALOGUE.smith
+
+static func scribe_line(run: Dictionary) -> String:
+	if run.items.has("unlit_crown"):
+		return "Iven the scribe · There was a king in the records once. Someone cut the page out. Now I know why."
+	if run.items.has("last_page"):
+		return "Iven the scribe · The name on that page is a door. Read it to the blank one in the Stacks."
+	return "Iven the scribe · I can teach you to feed a hotter ember into your bolt. The other lessons cost marks."
+
+static func tender_line(run: Dictionary) -> String:
+	if run.items.has("unlit_crown"):
+		return "So he’s out at last. Take the crown to the gateway and the Keep will turn. It always turns."
+	if run.doors.has("mirror_gate"):
+		return "There is another hearth down there. I have seen its light on our ceiling. Rest at it."
+	if run.items.has("last_page"):
+		return "A page with a name on it? One door in the Stacks has none."
+	if run.items.has("barracks_oath_token"):
+		return "You brought back the oath. The tide gate in Counterweight Hall will know it. Rest before you go."
+	if run.defeated.has("gatehouse/guard"):
+		return "Take the side path by the Four Arches for the Iron Key. Look in the corners. The old garrison hid its coffers."
+	return "Raise the gate and take the side path by the Four Arches to find the Iron Key."
 
 static func fresh() -> Dictionary:
 	return {
@@ -57,6 +96,14 @@ static func valid(data: Variant) -> bool:
 		if not GEAR.has(item) or seen.has(item):
 			return false
 		seen[item] = true
+	if not data.get("charms", []) is Array:
+		return false
+	for charm: Variant in data.get("charms", []):
+		if not charm is String or not CHARMS.has(charm) or data.charms.count(charm) != 1:
+			return false
+	var worn: Variant = data.get("charm", "")
+	if not worn is String or (not worn.is_empty() and worn not in data.get("charms", [])):
+		return false
 	if not data.get("equipped") is String or (not data.equipped.is_empty() and not data.gear.has(data.equipped)):
 		return false
 	if not data.get("ranks") is Dictionary:
@@ -93,6 +140,9 @@ static func reward(seed: int, actor: String, depth := 0) -> int:
 static func change(record: Dictionary, action: String, item: String, at_hearth: bool) -> String:
 	if action == "equip" and record.gear.has(item):
 		record.equipped = item
+		return ""
+	if action == "charm" and item in record.get("charms", []):
+		record.charm = "" if record.get("charm", "") == item else item
 		return ""
 	if action == "unequip":
 		record.equipped = ""
@@ -153,9 +203,12 @@ static func change(record: Dictionary, action: String, item: String, at_hearth: 
 
 static func attack(record: Dictionary, move: String, base: Dictionary) -> Dictionary:
 	var result := base.duplicate()
+	var worn: String = record.get("charm", "")
 	if move == "spell":
 		if record.abilities.has("kindled_bolt"):
 			result.hit += 14
+		if worn == "black_wick":
+			result.hit *= 1.45
 	elif record.equipped.is_empty():
 		result.hit *= 0.36
 		result.reach = 1.35
@@ -171,4 +224,6 @@ static func attack(record: Dictionary, move: String, base: Dictionary) -> Dictio
 		for trait_name: String in ["thrust", "pierce", "wave"]:
 			if weapon.get(trait_name, false):
 				result[trait_name] = true
+	if worn == "hounds_tooth":
+		result.cost *= 0.75
 	return result

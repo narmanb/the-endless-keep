@@ -29,6 +29,9 @@ static func turned(state: Dictionary, seed: int) -> Dictionary:
 	var old: Dictionary = state.progress
 	for field in ["marks", "bank", "gear", "chest", "equipped", "ranks", "rescued", "abilities"]:
 		next.progress[field] = old[field].duplicate() if old[field] is Array or old[field] is Dictionary else old[field]
+	for field in ["charms", "charm"]:
+		if old.has(field):
+			next.progress[field] = old[field].duplicate() if old[field] is Array else old[field]
 	next.progress.depth = int(old.get("depth", 0)) + 1
 	next.combat.flasks += int(old.abilities.has("third_draught"))
 	return next

@@ -103,9 +103,28 @@ static func roster(room: Dictionary, progressed: bool, surge := 0, salt := 0) ->
 			budget -= cost
 	return picks
 
+# Rallied and deeper garrisons include a few marked foes.
+const ELITES := {
+	"gilded": {"name": "Gilded", "health": 1.5, "marks": 2.5, "tint": Color("ffc65c")},
+	"furious": {"name": "Furious", "health": 1.1, "speed": 1.3, "windup": 0.82, "recovery": 0.8, "marks": 1.8, "tint": Color("ff6a4a")},
+	"ashen": {"name": "Ashen", "health": 1.25, "damage": 1.3, "armor": 0.8, "marks": 1.8, "tint": Color("b6c4e8")},
+}
+
+static func elite(id: String, state: Dictionary) -> String:
+	var surge := int(state.progress.musters) + 2 * int(state.progress.get("depth", 0))
+	if surge == 0 or TYPES.get(id.get_slice("/", 1), {}).get("boss", false):
+		return ""
+	var roll := posmod(("%s|%d|%d" % [id, int(state.seed), surge]).hash(), 100)
+	return "" if roll >= mini(18 + surge * 4, 45) else str(ELITES.keys()[roll % ELITES.size()])
+
 # Each turn of the Keep hardens its garrison.
-static func strength(type: String, depth: int) -> Dictionary:
+static func strength(type: String, depth: int, mark := "") -> Dictionary:
 	var stats: Dictionary = TYPES[type].duplicate()
 	stats.health = roundi(stats.health * (1.0 + 0.24 * depth))
 	stats.damage = roundi(stats.damage * (1.0 + 0.12 * depth))
+	if ELITES.has(mark):
+		var gift: Dictionary = ELITES[mark]
+		for field in ["health", "damage", "speed", "windup", "recovery", "armor"]:
+			stats[field] *= gift.get(field, 1.0)
+		stats.name = gift.name + " " + stats.name.trim_prefix("The ")
 	return stats

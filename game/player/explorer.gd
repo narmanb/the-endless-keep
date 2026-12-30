@@ -21,6 +21,7 @@ var winded := false
 var burst := Vector3.ZERO
 var stamina_delay := 0.0
 var regeneration := 1.0
+var pace := 1.0
 var kick := Vector3.ZERO
 var kick_speed := Vector3.ZERO
 
@@ -72,6 +73,7 @@ func _physics_process(delta: float) -> void:
 	var moving := movement.length_squared() > 0.01
 	var sprinting := burst == Vector3.ZERO and moving and not guarding and Input.is_action_pressed("sprint") and not winded
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	speed *= pace
 	if guarding:
 		speed *= 0.6
 	var direction := basis * Vector3(movement.x, 0, movement.y) * speed

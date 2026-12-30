@@ -24,7 +24,21 @@ Contact is shown in the world, not in text. `game/combat/arena.gd` picks the con
 - A block drives the shield back with a small amber mark. A perfect guard punches it forward and throws the attacker back.
 - Turning off **Camera sway and hit shake** stops the view movement. The other cues remain.
 
-Idea for later: a perk that turns a blow taken mid-swing into a sword block for half damage. `fighter.gd` already knows this case where it sets `reel_clock`.
+Sword Ward, taught by Iven, turns a blow taken mid-swing into a sword block for half damage. The swing still stops.
+
+## Later foes
+
+| Foe | Attack | Answer |
+| --- | --- | --- |
+| Cinder Acolyte | Throws a slow bolt from up to 9.5 m and backs away when crowded | Guard, step aside, or return it with a perfect guard for 42 damage |
+| Ember Hound | Coils for 0.58 s, then leaps about 3.5 m along a line it fixes 0.2 s before springing | Sidestep late, or guard |
+| Gallows Brute | Slams everything inside the red ring after 1.25 s. Shields do not stop it and heavy blows do not interrupt it | Leave the ring, then strike during its 1.5 s recovery |
+| Cinder Warden | Lunges from 3.3 to 6 m once below half health | Guard or sidestep |
+| The Unlit King | Volleys of three bolts, a leap, a slam and a wide cut. Below half health he is faster, throws five and calls a hound | All of the above |
+
+`encounters.gd` holds the stats, authored rosters and the packs drawn after a rally. Each rally adds one to the surge and each turn of the Keep adds two. Surge raises the room budget and the chance of a Gilded, Furious or Ashen foe. Each depth adds 24% health, 12% damage and 35% marks.
+
+`godot --headless --fixed-fps 60 tests/garrison.tscn -- --seed=314159` covers these foes, weapons, lessons, charms and coffers.
 
 ## Encounters
 

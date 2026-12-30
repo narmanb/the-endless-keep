@@ -61,6 +61,9 @@ func _ready() -> void:
 func _drop(id: String) -> void:
 	var room: String = id.get_slice("/", 0)
 	var amount := Journal.reward(int(state.seed), id, depth())
+	amount = roundi(amount * Encounters.ELITES.get(Encounters.elite(id, state), {}).get("marks", 1.0))
+	if state.progress.get("charm", "") == "gravediggers_coin":
+		amount = roundi(amount * 1.34)
 	if amount == 0 or not world.room_groups.has(room):
 		return
 	var group: Node3D = world.room_groups[room]
@@ -178,7 +181,8 @@ func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 
 func warning(foe: Creature) -> void:
 	tracked = foe
-	sound.play_effect("tell", foe.global_position)
+	# Pitch tells you what is about to strike before you turn round.
+	sound.play_effect("tell", foe.global_position, -10.0, {"hound": 1.75, "acolyte": 1.35, "brute": 0.58, "king": 0.5}.get(foe.type, 1.0))
 
 func enemy_hit(foe: Creature) -> void:
 	tracked = foe

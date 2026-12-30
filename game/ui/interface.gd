@@ -105,7 +105,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 		"title":
 			_heading("The Endless Keep", 43)
 			_caption("Find the Iron Key and reclaim the Warden’s oath.")
-			_caption("If you fall, you lose half your loose marks and return to Last Hearth.")
+			_caption("Below the Archive, something older waits. If you fall, you lose half your loose marks.")
 			_button("Continue", "continue", not can_continue)
 			_button("New Game", "new")
 			_button("Settings", "settings")
@@ -263,6 +263,10 @@ func _progress_page(page: String, run: Dictionary) -> void:
 					"progress/unequip" if selected else "progress/equip/" + item)
 			if journal.equipped.is_empty():
 				_caption("Unarmed · Short strikes with reduced damage.")
+			for charm: String in journal.get("charms", []):
+				var worn: bool = journal.get("charm", "") == charm
+				_caption("%s%s · %s" % [Journal.CHARMS[charm].name, " · Worn" if worn else "", Journal.CHARMS[charm].description])
+				_button(("Take off " if worn else "Wear ") + Journal.CHARMS[charm].name, "progress/charm/" + charm)
 			for item: String in run.items:
 				var description: String = {
 					"iron_key": "Iron Key · Opens the way to the Dry Cistern.",
@@ -292,7 +296,7 @@ func _progress_page(page: String, run: Dictionary) -> void:
 			for item: String in journal.chest:
 				_button("Take " + Journal.GEAR[item].name, "progress/take/" + item)
 		"forge":
-			_caption(Journal.DIALOGUE.smith)
+			_caption(Journal.smith_line(run))
 			for item: String in Journal.GEAR:
 				var ware: Dictionary = Journal.GEAR[item]
 				if ware.price == 0 or journal.gear.has(item) or journal.chest.has(item):
@@ -306,7 +310,7 @@ func _progress_page(page: String, run: Dictionary) -> void:
 					_button("Temper · %d marks · +6 damage" % cost, "progress/temper/" + item,
 						journal.marks < cost)
 		"scribe":
-			_caption(Journal.DIALOGUE.scribe)
+			_caption(Journal.scribe_line(run))
 			_caption("%d loose marks" % journal.marks)
 			if not journal.abilities.has("kindled_bolt"):
 				_button("Learn Kindled Bolt · Free", "progress/learn")

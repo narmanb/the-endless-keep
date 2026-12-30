@@ -66,6 +66,9 @@ func _take_up(item: String) -> void:
 func knows(perk: String) -> bool:
 	return arena.state.progress.abilities.has(perk)
 
+func wears(charm: String) -> bool:
+	return arena.state.progress.get("charm", "") == charm
+
 func flask_limit() -> int:
 	return MAX_FLASKS + int(knows("third_draught"))
 
@@ -74,6 +77,8 @@ func edge(opened: bool, move: String) -> float:
 	if move == "spell":
 		return 1.0
 	var factor := 1.35 if opened and knows("opportunist") else 1.0
+	if health < 40.0 and wears("mourning_ring"):
+		factor *= 1.35
 	if riposte > 0.0:
 		riposte = 0.0
 		factor *= 2.0
@@ -128,7 +133,7 @@ func guard_started(active: bool) -> void:
 	if not active:
 		parry = 0.0
 	elif parry_delay == 0.0 and windup == 0.0 and recovery == 0.0 and dodge_time == 0.0:
-		parry = PARRY_WINDOW
+		parry = PARRY_WINDOW * (1.5 if wears("glass_bell") else 1.0)
 		parry_delay = 0.57
 
 # The blade catches for a moment on contact, then makes up the lost time.
@@ -175,6 +180,8 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 		amount *= 0.5
 		arena.sound.play_effect("clang", null, -5.0, 1.12)
 		arena.impact.strike(explorer.camera.to_global(Vector3(0.05, -0.12, -0.8)), -push, "steel", true)
+	if wears("coal_heart"):
+		amount *= 0.85
 	health = maxf(0.0, health - amount)
 	hurt_cooldown = 0.36
 	var strength := clampf(amount / 30.0, 0.3, 1.0)
@@ -209,6 +216,7 @@ func rest() -> void:
 func _physics_process(delta: float) -> void:
 	parry = maxf(0.0, parry - delta)
 	riposte = maxf(0.0, riposte - delta)
+	explorer.pace = 1.1 if wears("pilgrims_nail") else 1.0
 	explorer.regeneration = 1.4 if knows("long_breath") else 1.0
 	if held != arena.state.progress.equipped:
 		_take_up(arena.state.progress.equipped)

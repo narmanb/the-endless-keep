@@ -39,7 +39,8 @@ var alert: MeshInstance3D
 var tell_material: StandardMaterial3D
 
 func _ready() -> void:
-	stats = Encounters.strength(type, int(arena.state.progress.get("depth", 0)))
+	var mark := Encounters.elite(id, arena.state)
+	stats = Encounters.strength(type, int(arena.state.progress.get("depth", 0)), mark)
 	health = stats.health
 	anchor = global_position
 	target_point = anchor
@@ -57,6 +58,9 @@ func _ready() -> void:
 	model = Models.creature(self, type, stats.size)
 	# Each creature needs its own copy so only the one that was struck lights up.
 	skin = Models.outfit.duplicate()
+	if not mark.is_empty():
+		var tint: Color = Encounters.ELITES[mark].tint
+		skin.set_shader_parameter("tint", Vector4(tint.r, tint.g, tint.b, 0.55))
 	for part: MeshInstance3D in model.body.find_children("*", "MeshInstance3D", true, false):
 		if part.material_override == Models.outfit:
 			part.material_override = skin

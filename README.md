@@ -34,6 +34,8 @@ godot --headless --path . --script tests/atmosphere.gd
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
 godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
 godot --headless --path . --fixed-fps 60 tests/impact.tscn -- --seed=314159
+godot --headless --path . --fixed-fps 60 tests/garrison.tscn -- --seed=314159
+godot --headless --path . --fixed-fps 60 tests/inverted.tscn -- --seed=314159
 godot --headless --path . --fixed-fps 60 tests/expedition.tscn -- --seed=180013
 godot --headless --path . --fixed-fps 60 tests/expedition.tscn -- --seed=314159
 ```

@@ -2,6 +2,7 @@ extends Node
 
 const Models = preload("res://game/art/combat_models.gd")
 const Sword = preload("res://game/art/hearthblade.gd")
+const Armory = preload("res://game/art/armory.gd")
 const Motion = preload("res://game/combat/sword_motion.gd")
 const Journal = preload("res://game/progression/journal.gd")
 const ATTACKS := {
@@ -42,15 +43,45 @@ var reel_clock := 1.0
 var reel_from := Transform3D.IDENTITY
 var reel_power := 0.0
 var shield_shock := 0.0
+var held := ""
+var swing_windup := 0.32
+var riposte := 0.0
 
 func _ready() -> void:
 	blade_mount = Models.pivot(explorer.camera, Vector3.ZERO)
 	blade = Models.pivot(blade_mount, Vector3.ZERO)
 	shield = Models.pivot(explorer.camera, Vector3(-0.48, -0.61, -0.62))
-	Sword.build(blade)
+	_take_up(arena.state.progress.equipped)
 	sleeve = Sword.sleeve(blade_mount)
 	Models.buckler(shield)
 	shield.hide()
+
+func _take_up(item: String) -> void:
+	held = item
+	for part in blade.get_children():
+		blade.remove_child(part)
+		part.queue_free()
+	Armory.build(blade, item)
+
+func knows(perk: String) -> bool:
+	return arena.state.progress.abilities.has(perk)
+
+func flask_limit() -> int:
+	return MAX_FLASKS + int(knows("third_draught"))
+
+# Damage multiplier from lessons, spent as the blow lands.
+func edge(opened: bool, move: String) -> float:
+	if move == "spell":
+		return 1.0
+	var factor := 1.35 if opened and knows("opportunist") else 1.0
+	if riposte > 0.0:
+		riposte = 0.0
+		factor *= 2.0
+	return factor
+
+func felled() -> void:
+	if knows("ember_thirst") and health > 0.0:
+		health = minf(MAX_HEALTH, health + 8.0)
 
 func request(move: String) -> void:
 	if health <= 0.0 or windup > 0.0 or recovery > 0.0 or dodge_time > 0.0 or explorer.guarding:
@@ -79,10 +110,13 @@ func request(move: String) -> void:
 	action = move
 	if move in ["light", "heavy"]:
 		var forward_speed: float = -explorer.get_real_velocity().dot(explorer.global_basis.z)
-		thrusting = not arena.state.progress.equipped.is_empty() and explorer.movement_input().y < -0.65 and forward_speed > 2.75
-		if thrusting:
-			strike.reach += 0.12
-			strike["thrust"] = true
+		thrusting = strike.get("thrust", false)
+		if not thrusting and arena.state.progress.equipped not in ["", "gallows_maul"]:
+			thrusting = explorer.movement_input().y < -0.65 and forward_speed > 2.75
+			if thrusting:
+				strike.reach += 0.12
+				strike["thrust"] = true
+		swing_windup = strike.windup
 		swing_kind = move
 		swing_duration = strike.windup + strike.recovery
 		swing_clock = swing_duration
@@ -118,6 +152,8 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 			creature.stagger(0.96)
 			hurt_cooldown = 0.16
 			parry = 0.0
+			if knows("riposte"):
+				riposte = 2.0
 			shield_shock = -1.0
 			creature.rebound(-push * 2.6)
 			explorer.jolt(Vector3(0.45, 0, 0))
@@ -133,10 +169,16 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 		else:
 			explorer.set_guard(false)
 			arena.report("Guard broken")
+	# The blade is already between you and the blow.
+	var warded: bool = not blocked and creature != null and swing_clock > 0.0 and blade.visible and knows("sword_ward")
+	if warded:
+		amount *= 0.5
+		arena.sound.play_effect("clang", null, -5.0, 1.12)
+		arena.impact.strike(explorer.camera.to_global(Vector3(0.05, -0.12, -0.8)), -push, "steel", true)
 	health = maxf(0.0, health - amount)
 	hurt_cooldown = 0.36
 	var strength := clampf(amount / 30.0, 0.3, 1.0)
-	if action == "heal" or amount > 13.0:
+	if action == "heal" or amount > 13.0 or warded:
 		action = ""
 		windup = 0.0
 		swing_clock = 0.0
@@ -153,19 +195,23 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 		explorer.jolt(Vector3(1.9 * cos(bearing), 1.5 * side, 2.6 * (side if absf(side) > 0.3 else 0.55)) * strength)
 		arena.sound.play_effect("hurt", null, -4.0, randf_range(0.94, 1.05))
 	explorer.velocity += push * (1.4 if blocked else 3.6 * strength)
-	arena.hurt(health == 0.0, bearing, strength, blocked)
+	arena.hurt(health == 0.0, bearing, strength, blocked or warded)
 
 func _shield_face() -> Vector3:
 	return explorer.camera.to_global(Vector3(-0.26, -0.20, -0.85))
 
 func rest() -> void:
 	health = MAX_HEALTH
-	flasks = MAX_FLASKS
+	flasks = flask_limit()
 	charges = 3
 	explorer.restore_stamina()
 
 func _physics_process(delta: float) -> void:
 	parry = maxf(0.0, parry - delta)
+	riposte = maxf(0.0, riposte - delta)
+	explorer.regeneration = 1.4 if knows("long_breath") else 1.0
+	if held != arena.state.progress.equipped:
+		_take_up(arena.state.progress.equipped)
 	parry_delay = maxf(0.0, parry_delay - delta)
 	recovery = maxf(0.0, recovery - delta)
 	hurt_cooldown = maxf(0.0, hurt_cooldown - delta)
@@ -201,7 +247,7 @@ func _pose_blade(delta: float, guarding: bool) -> void:
 		else:
 			bite_lag = move_toward(bite_lag, 0.0, delta * 0.55)
 		var elapsed := maxf(0.0, swing_duration - swing_clock - bite_lag)
-		var impact: float = ATTACKS[swing_kind].windup
+		var impact := swing_windup
 		if thrusting:
 			pose = Motion.thrust(rest, elapsed, impact, swing_duration)
 		else:
@@ -228,7 +274,7 @@ func _clear_weapon_from_wall() -> void:
 	var space: PhysicsDirectSpaceState3D = explorer.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(eye, eye, 1, [explorer.get_rid()])
 	var clearance := 1.0
-	for sample: Vector3 in [Vector3(0, Sword.LENGTH, 0), Vector3(-0.08, 0.48, 0),
+	for sample: Vector3 in [Vector3(0, Armory.length(held), 0), Vector3(-0.08, 0.48, 0),
 			Vector3(0.08, 0.48, 0), Vector3(-0.18, 0, 0), Vector3(0.18, 0, 0),
 			Vector3(0, -0.31, 0), Vector3(0, -0.14, 0.08)]:
 		query.to = blade.to_global(sample)
@@ -255,3 +301,8 @@ func _release() -> void:
 		charges -= 1
 		arena.player_effect("cast")
 	arena.player_hit(move, attack)
+	if move == "heavy" and attack.get("wave", false):
+		var aim: Vector3 = -explorer.head.global_basis.z
+		for side in [-0.16, 0.0, 0.16]:
+			arena.throw_ember(explorer.head.global_position + aim * 0.7 - Vector3.UP * 0.2,
+				aim.rotated(Vector3.UP, side) * 12.0, 12.0, null)

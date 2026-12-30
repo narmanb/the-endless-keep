@@ -63,6 +63,8 @@ static func buckler(parent: Node3D) -> void:
 
 # One rigid skeleton with independent limbs. Shape and cadence distinguish foes at 180p.
 static func creature(parent: Node3D, type: String, height_scale: float) -> Dictionary:
+	if type in ["acolyte", "hound", "brute", "king"]:
+		return preload("res://game/art/garrison.gd").creature(parent, type, height_scale)
 	var body := pivot(parent, Vector3.ZERO)
 	body.scale = Vector3.ONE * height_scale
 	var wide := 1.25 if type == "keeper" else 1.0

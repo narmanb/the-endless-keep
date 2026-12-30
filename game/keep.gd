@@ -318,7 +318,8 @@ func _process(delta: float) -> void:
 		var focus := is_instance_valid(enemy) and enemy.room_id == combat.room_id
 		var warning := ""
 		if focus and enemy.behavior == "windup":
-			warning = "Bell toll incoming" if enemy.type == "watcher" else "Strike incoming"
+			warning = {"bolt": "Bolt incoming", "volley": "Volley incoming", "leap": "Leap incoming",
+				"slam": "Slam! Get clear"}.get(enemy.move, "Bell toll incoming" if enemy.type == "watcher" else "Strike incoming")
 		ui.update_combat(combat.fighter.health, combat.fighter.flasks, combat.fighter.charges,
 			enemy.stats.name if focus else "", enemy.health / float(enemy.stats.health) if focus else 0.0, warning)
 		ui.update_silence(state.items.has(Expedition.SILENCE), combat.silence_remaining, combat.silence_cooldown, combat.fighter.charges)
@@ -541,6 +542,7 @@ func _checkpoint(destination: String) -> Dictionary:
 	updated.checkpoint = destination
 	if destination == "hearth":
 		updated.combat = Store.COMBAT_DEFAULT.duplicate()
+		updated.combat.flasks += int(updated.progress.abilities.has("third_draught"))
 	elif is_instance_valid(combat):
 		var fighter := combat.fighter
 		updated.combat = {"health": fighter.health, "flasks": fighter.flasks, "charges": fighter.charges}

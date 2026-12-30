@@ -20,6 +20,7 @@ var stride := 0.0
 var winded := false
 var burst := Vector3.ZERO
 var stamina_delay := 0.0
+var regeneration := 1.0
 var kick := Vector3.ZERO
 var kick_speed := Vector3.ZERO
 
@@ -82,8 +83,8 @@ func _physics_process(delta: float) -> void:
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
 	move_and_slide()
 	stamina_delay = maxf(0.0, stamina_delay - delta)
-	var regeneration := 18.0 if stamina_delay == 0.0 and not guarding else 0.0
-	stamina = clampf(stamina + (-27.0 if sprinting else regeneration) * delta, 0.0, 100.0)
+	var recovered := 18.0 * regeneration if stamina_delay == 0.0 and not guarding else 0.0
+	stamina = clampf(stamina + (-27.0 if sprinting else recovered) * delta, 0.0, 100.0)
 	winded = stamina == 0.0 or (winded and stamina < 22.0)
 
 	var planar_speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()

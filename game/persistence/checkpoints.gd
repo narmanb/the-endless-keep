@@ -82,7 +82,7 @@ static func valid(data: Variant) -> bool:
 			return false
 		for key: String in COMBAT_DEFAULT:
 			var value: Variant = data.combat.get(key)
-			if not _number(value) or value < 0.0 or value > COMBAT_DEFAULT[key]:
+			if not _number(value) or value < 0.0 or value > COMBAT_DEFAULT[key] + int(key == "flasks"):
 				return false
 			if (key == "health" and value == 0.0) or (key != "health" and value != floorf(value)):
 				return false

@@ -259,6 +259,9 @@ func _progress_page(page: String, run: Dictionary) -> void:
 				_caption(description)
 			if journal.abilities.has("kindled_bolt"):
 				_caption("Kindled Bolt · Ember bolts deal 14 more damage.")
+			for perk: String in Journal.PERKS:
+				if journal.abilities.has(perk):
+					_caption("%s · %s" % [Journal.PERKS[perk].name, Journal.PERKS[perk].description])
 		"storage":
 			_button("Bank loose marks", "progress/bank", journal.marks == 0)
 			_button("Withdraw banked marks", "progress/withdraw", journal.bank == 0)
@@ -268,18 +271,30 @@ func _progress_page(page: String, run: Dictionary) -> void:
 				_button("Take " + Journal.GEAR[item].name, "progress/take/" + item)
 		"forge":
 			_caption(Journal.DIALOGUE.smith)
-			if not journal.gear.has("longblade") and not journal.chest.has("longblade"):
-				_caption(Journal.GEAR.longblade.description)
-				_button("Buy Ash Longblade · 18 marks", "progress/buy/longblade", journal.marks < 18)
+			for item: String in Journal.GEAR:
+				var ware: Dictionary = Journal.GEAR[item]
+				if ware.price == 0 or journal.gear.has(item) or journal.chest.has(item):
+					continue
+				_caption(ware.description)
+				_button("Buy %s · %d marks" % [ware.name, ware.price], "progress/buy/" + item, journal.marks < ware.price)
 			for item: String in journal.gear:
 				_weapon(journal, item)
-				if journal.ranks.get(item, 0) < 3:
+				if journal.ranks.get(item, 0) < Journal.max_rank(journal):
 					var cost := Journal.price(journal, item)
 					_button("Temper · %d marks · +6 damage" % cost, "progress/temper/" + item,
 						journal.marks < cost)
 		"scribe":
 			_caption(Journal.DIALOGUE.scribe)
-			_button("Learn Kindled Bolt", "progress/learn", journal.abilities.has("kindled_bolt"))
+			_caption("%d loose marks" % journal.marks)
+			if not journal.abilities.has("kindled_bolt"):
+				_button("Learn Kindled Bolt · Free", "progress/learn")
+			for perk: String in Journal.PERKS:
+				var lesson: Dictionary = Journal.PERKS[perk]
+				if journal.abilities.has(perk):
+					_caption("%s · Learned" % lesson.name)
+					continue
+				_caption(lesson.description)
+				_button("Learn %s · %d marks" % [lesson.name, lesson.price], "progress/learn/" + perk, journal.marks < lesson.price)
 		_:
 			if journal.unlocks.has("watch_gateway"):
 				_button("Travel to Watch Post" if page == "hearth_gateway" else "Return to Last Hearth",

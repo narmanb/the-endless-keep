@@ -56,6 +56,10 @@ static func build(parent: Node3D) -> void:
 	Models.box(parent, Vector3.ZERO, Vector3(0.069, 0.069, 0.063), BRASS, PI/4)
 	Models.box(parent, Vector3.ZERO, Vector3(0.049, 0.049, 0.069), IRON, PI/4)
 	Models.box(parent, Vector3.ZERO, Vector3(0.019, 0.019, 0.074), Color("#ffa04a"), PI/4)
+	grip(parent)
+
+# The wrapped grip and the gloved hand on it. Every weapon is held the same way.
+static func grip(parent: Node3D) -> void:
 	Models.taper(parent, Vector3(0, -0.145, 0), 0.022, 0.025, 0.25, LEATHER, 8)
 	Models.taper(parent, Vector3(0, -0.25, 0), 0.035, 0.028, 0.023, BRASS, 8)
 	Models.taper(parent, Vector3(0, -0.282, 0), 0.026, 0.039, 0.046, IRON, 8)

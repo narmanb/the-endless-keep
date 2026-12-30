@@ -13,6 +13,7 @@ const Fighter = preload("res://game/combat/fighter.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 const Foley = preload("res://game/combat/foley.gd")
 const Impact = preload("res://game/combat/impact.gd")
+const Ember = preload("res://game/combat/ember.gd")
 const Trap = preload("res://game/combat/floor_trap.gd")
 const Models = preload("res://game/art/combat_models.gd")
 
@@ -59,15 +60,16 @@ func _ready() -> void:
 
 func _drop(id: String) -> void:
 	var room: String = id.get_slice("/", 0)
-	var amount := Journal.reward(int(state.seed), id)
+	var amount := Journal.reward(int(state.seed), id, depth())
 	if amount == 0 or not world.room_groups.has(room):
 		return
 	var group: Node3D = world.room_groups[room]
 	var drop := Fixture.new()
 	drop.caption = "Collect %d ember marks" % amount
 	drop.id = id
-	drop.position = Vector3(-1.03 if id.ends_with("/scavenger") else 1.08,
-		0.58, world.rooms_by_id[room].center_z + 0.48)
+	var spread: Vector2 = {"scavenger": Vector2(-1.03, 0.48), "hound": Vector2(-1.03, 1.1),
+		"acolyte": Vector2(1.08, 1.1)}.get(id.get_slice("/", 1), Vector2(1.08, 0.48))
+	drop.position = Vector3(spread.x, 0.58, world.rooms_by_id[room].center_z + spread.y)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.36, 0.44, 0.36)
 	var collider := CollisionShape3D.new()
@@ -123,12 +125,15 @@ func _spawn_room(room_key: String) -> void:
 	var progressed: bool = state.items.has("barracks_oath_token")
 	if room_key == "ward" and not state.items.has("sentry_pay"):
 		return
-	var roster := Encounters.roster(room, progressed)
+	var roster := Encounters.roster(room, progressed, int(state.progress.musters) + depth() * 2, int(state.seed))
 	for index in roster.size():
 		var type: String = roster[index]
 		var id := "%s/%s" % [room_key, type]
 		if not placed.has(id) and not state.defeated.has(id):
 			_try_spawn(room, type, id, index)
+
+func depth() -> int:
+	return int(state.progress.get("depth", 0))
 
 func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 	var group: Node3D = world.room_groups[room.id]
@@ -139,7 +144,7 @@ func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 		Vector2(0, -room.size.z / 2 + 1.15), Vector2(0, room.size.z / 2 - 1.15),
 		Vector2(distance_from_center, 0), Vector2(-distance_from_center, 0),
 	]
-	if type in ["chorister", "censor"]:
+	if type in ["chorister", "censor"] and room.id in ["nave", "stacks"]:
 		offsets.push_front(Vector2(-1.65, -1.45))
 	var capsule := CapsuleShape3D.new()
 	var stats: Dictionary = Encounters.TYPES[type]
@@ -148,7 +153,7 @@ func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 	for index in offsets.size():
 		var offset := offsets[(index + slot * 3) % offsets.size()]
 		var point := group.to_global(Vector3(offset.x, 0.08, room.center_z + offset.y))
-		var spacing := 3.6 if type == "keeper" else 3.0
+		var spacing := 3.6 if stats.get("boss", false) else 3.0
 		if explorer.global_position.distance_to(point) < spacing:
 			continue
 		var query := PhysicsShapeQueryParameters3D.new()
@@ -177,7 +182,46 @@ func warning(foe: Creature) -> void:
 
 func enemy_hit(foe: Creature) -> void:
 	tracked = foe
-	fighter.receive(foe.stats.damage, foe.global_position, foe)
+	fighter.receive(foe.power(), foe.global_position, foe)
+
+# Bolts leave the raised hand and fly at the chest. They do not lead a runner.
+func cast(foe: Creature, count: int) -> void:
+	sound.play_effect("cast", foe.global_position, -6.0, 0.8)
+	var from: Vector3 = foe.global_position + Vector3.UP * 1.45 * foe.stats.size + foe.locked_heading * (foe.radius + 0.25)
+	var chest: Vector3 = explorer.global_position + Vector3.UP * 1.15
+	var aim: Vector3 = from.direction_to(chest)
+	for i in count:
+		throw_ember(from, aim.rotated(Vector3.UP, (i - (count - 1) * 0.5) * 0.21) * 7.4, foe.power(), foe)
+
+func throw_ember(from: Vector3, velocity: Vector3, amount: float, caster: Node3D) -> void:
+	var ember := Ember.new()
+	ember.arena = self
+	ember.caster = caster
+	ember.hostile = caster != null
+	ember.damage = amount
+	ember.velocity = velocity
+	add_child(ember)
+	ember.global_position = from
+	ember._face()
+
+# A slam shakes the floor all round. No shield stops it.
+func slam(foe: Creature, caught: bool) -> void:
+	tracked = foe
+	impact.shockwave(foe.global_position, foe.stats.reach)
+	sound.play_effect("trap", foe.global_position, -3.0, 0.8)
+	sound.play_effect("thud", foe.global_position, 0.0, 0.7)
+	var away := foe.global_position.distance_to(explorer.global_position)
+	if away < 8.0:
+		explorer.jolt(Vector3(1.1, 0, 0.5) * (1.0 - away / 8.0))
+	if caught:
+		fighter.receive(foe.power(), foe.global_position)
+
+func summon(foe: Creature) -> void:
+	report("The King calls his hounds.")
+	sound.play_effect("tell", foe.global_position, -2.0, 0.6)
+	var id := foe.room_id + "/hound"
+	if not placed.has(id):
+		_try_spawn(world.rooms_by_id[foe.room_id], "hound", id, 0)
 
 func defeated(foe: Creature) -> void:
 	creatures.erase(foe)
@@ -186,9 +230,12 @@ func defeated(foe: Creature) -> void:
 	if not state.defeated.has(foe.id):
 		state.defeated.append(foe.id)
 		_drop(foe.id)
-	sound.play_effect("fall", foe.global_position, -5.0, 0.72 if foe.type == "keeper" else randf_range(0.94, 1.08))
+	sound.play_effect("fall", foe.global_position, -5.0, 0.72 if foe.stats.get("boss", false) else randf_range(0.94, 1.08))
 	if foe.type == "keeper":
 		report("The Warden has fallen. Claim the Oath Token.")
+	elif foe.type == "king":
+		report("The King’s fire goes out. Take his crown.")
+	fighter.felled()
 
 func invoke_silence() -> void:
 	if not state.items.has(Expedition.SILENCE):
@@ -242,7 +289,7 @@ func player_hit(move: String, attack: Dictionary) -> void:
 func _land(target: Creature, move: String, attack: Dictionary, eye: Vector3, aim: Vector3) -> void:
 	var heavy := move == "heavy"
 	var thrust: bool = attack.get("thrust", false)
-	var steel := target.armored()
+	var steel: bool = target.armored() and not attack.get("pierce", false)
 	var away := aim
 	away.y = 0.0
 	away = away.normalized()
@@ -253,7 +300,8 @@ func _land(target: Creature, move: String, attack: Dictionary, eye: Vector3, aim
 	at = center - away * (target.radius + 0.05) + Vector3(drift.x, 0, drift.z).limit_length(target.radius * 0.7)
 	at.y = center.y + clampf(drift.y, -0.45, 0.30) * target.stats.size
 	var push := 4.2 if heavy else (3.0 if thrust else (2.2 if move == "spell" else 1.7))
-	target.damage(attack.hit, heavy and (target.type != "keeper" or target.behavior != "windup"), away * push)
+	var opened := target.behavior in ["recover", "stagger"]
+	target.damage(attack.hit * fighter.edge(opened, move), heavy and not target.poised(), away * push, attack.get("pierce", false))
 	var kind := "bolt" if move == "spell" else ("steel" if steel else "flesh")
 	var cut: Variant = null
 	if move != "spell" and not thrust:

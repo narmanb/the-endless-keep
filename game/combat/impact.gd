@@ -31,6 +31,13 @@ func collapse(at: Vector3, grand: bool) -> void:
 	_chips(at, Vector3.UP, EMBER, 46 if grand else 20, 3.1 if grand else 2.1, 0.036, 0.85, 80.0)
 	_chips(at, Vector3.UP, ASH, 34 if grand else 18, 1.7, 0.060, 0.70, 80.0)
 
+# Dust thrown out along the floor to the edge of a slam.
+func shockwave(at: Vector3, reach: float) -> void:
+	for i in 10:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 10.0)
+		_chips(at + ray * reach * 0.45 + Vector3.UP * 0.1, (ray + Vector3.UP * 0.8).normalized(), ASH, 5, 3.4, 0.07, 0.5)
+		_chips(at + ray * reach * 0.8 + Vector3.UP * 0.1, (ray * 0.4 + Vector3.UP).normalized(), EMBER, 2, 2.6, 0.04, 0.45)
+
 # One mesh per burst, moved on the physics tick with the rest of combat.
 func _chips(at: Vector3, heading: Vector3, color: Color, count: int, speed: float,
 		size: float, life: float, spread := 42.0) -> void:

@@ -30,3 +30,9 @@ The direct scripted routes took about 102 and 107 seconds of simulation. These r
 ## Remaining gate
 
 Verify the signed-in phone download, install, launch, safe areas, physical touch and gamepad controls, audio, suspend and thermal behavior on Galaxy S25 Plus and Retroid. Run the executable on Windows. There is no on-device FPS result or production signing key. Keep release and merge decisions separate from candidate testing.
+
+## 0.9.1-test1 · sword feedback
+
+Justin's screen recording showed the sword moving sideways with an awkward grip. The test build enlarges the blade, adds a forearm, changes the light and heavy strike poses and aligns the follow-through with damage timing. A wall ray pulls the weapon grip inward when obstructed. Melee damage and reach remain unchanged pending a play test. The player-wall clipping in his screenshot has not been reproduced. A scripted push into one passage wall stopped the player, which does not rule out clipping elsewhere.
+
+Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` for that single wall check. The candidate still needs physical phone testing. Continue investigating the screenshot before declaring wall clipping fixed.

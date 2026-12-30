@@ -57,14 +57,14 @@ func atmosphere(delta: float, room: String, center: Vector3) -> void:
 	# Start the loop when the player actually enters the active world.
 	if not draft.playing:
 		draft.play()
-	var exposed := room in ["cistern", "watch_post", "belfry", "font", "nave", "apse"]
+	var exposed := room in ["cistern", "watch_post", "belfry", "font", "nave", "apse", "descent", "court", "throne"]
 	var level := -15.0 if exposed else (-29.0 if room == "hearth" else -22.0)
 	draft.volume_db = move_toward(draft.volume_db, level, delta * 5.0)
 	interval -= delta
 	if interval > 0.0 or room.is_empty():
 		return
 	var accent: String = {
-		"cistern": "drip", "font": "drip", "nave": "drip", "apse": "drip", "cells": "drip", "hoist": "chain", "belfry": "chain",
+		"cistern": "drip", "font": "drip", "nave": "drip", "apse": "drip", "cells": "drip", "hoist": "chain", "descent": "chain", "throne": "chain", "other_hearth": "coal", "belfry": "chain",
 		"gatehouse": "chain", "hearth": "coal", "watch_post": "coal", "cache": "coal",
 	}.get(room, "timber")
 	interval = random.randf_range(3.4, 8.6) if accent != "coal" else random.randf_range(0.82, 3.5)

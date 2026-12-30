@@ -7,6 +7,7 @@ const PASSAGE_HEIGHT := 2.75
 const LEGACY_ROOM_COUNT := 6
 const CHOIR := ["font", "nave", "apse"]
 const ARCHIVE := ["bindery", "index", "stacks"]
+const INVERTED := ["descent", "court", "other_hearth", "throne"]
 const TEMPLATES := [
 	{"id": "hearth", "name": "Last Hearth", "size": Vector3(12, 6, 13), "tone": "hearth", "dress": "courtyard"},
 	{"id": "gatehouse", "name": "Gatehouse", "size": Vector3(5, 3.7, 8), "tone": "ash", "dress": "piers"},
@@ -28,9 +29,17 @@ const TEMPLATES := [
 	{"id": "index", "name": "The Revolving Index", "size": Vector3(11, 8, 11), "tone": "bronze", "dress": "shelves"},
 	{"id": "choristers_vault", "name": "Chorister’s Vault", "size": Vector3(8, 5.5, 8), "tone": "slate", "dress": "vault"},
 	{"id": "stacks", "name": "The Redacted Stacks", "size": Vector3(12, 11, 13), "tone": "bronze", "dress": "shelves"},
+	{"id": "descent", "name": "Inverted Keep · The Falling Stair", "size": Vector3(9, 9, 10), "tone": "ash", "dress": "inverted"},
+	{"id": "court", "name": "The Court Above", "size": Vector3(13, 10.5, 14), "tone": "ash", "dress": "inverted"},
+	{"id": "other_hearth", "name": "The Other Hearth", "size": Vector3(7, 4.6, 7.5), "tone": "hearth", "dress": "inverted"},
+	{"id": "throne", "name": "Throne of the Unlit King", "size": Vector3(13, 10.5, 14), "tone": "slate", "dress": "inverted"},
 ]
 
 const DETAILS := {
+	"descent": {"tags": ["optional", "entrance"], "difficulty": 1, "landmark": "Falling treads"},
+	"court": {"tags": ["optional"], "difficulty": 2, "landmark": "A hearth on the ceiling"},
+	"other_hearth": {"tags": ["optional", "safe", "checkpoint"], "difficulty": 0, "landmark": "Second brazier"},
+	"throne": {"tags": ["optional", "objective"], "difficulty": 3, "landmark": "Unlit sun"},
 	"choristers_vault": {"tags": ["optional", "secret"], "difficulty": 0, "landmark": "The silent choir"},
 	"font": {"tags": ["optional", "entrance"], "difficulty": 0, "landmark": "Floodline"},
 	"nave": {"tags": ["optional"], "difficulty": 2, "landmark": "Sunken pews"},
@@ -72,7 +81,7 @@ static func resolve(seed: int) -> Array[Dictionary]:
 # are reserved in the templates that support transverse traffic.
 static func accepts_socket(id: String, index: int) -> bool:
 	match id:
-		"hearth", "cache", "belfry", "choristers_vault":
+		"hearth", "cache", "belfry", "choristers_vault", "throne", "other_hearth":
 			return index == 0 if id == "hearth" else index == 2
 		"cistern":
 			return index in [0, 2]
@@ -109,5 +118,7 @@ static func _room(id: String) -> Dictionary:
 		room.region = "Drowned Cathedral"
 	elif id in ARCHIVE:
 		room.region = "Infinite Archive"
+	elif id in INVERTED:
+		room.region = "Inverted Keep"
 	room.floor_y = 0.0
 	return room

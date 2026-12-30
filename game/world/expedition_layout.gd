@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Templates = preload("res://game/world/barracks_layout.gd")
-const VERSION := 5
+const VERSION := 6
+const PASSAGE_LAW := 5
 const REGIONS := 4
 const BELFRY := 3
 const ORIGINAL_GRAPH := 2
@@ -13,6 +14,8 @@ const SILENCE := "law_silence"
 const PASSAGE := "law_passage"
 const PASSAGE_COST := 10
 const PASSAGE_GATE := "passage_seal"
+const MIRROR_GATE := "mirror_gate"
+const CROWN_GATE := "crown_gate"
 const VAULT := "choristers_vault"
 const GATES := {
 	PASSAGE_GATE: PASSAGE,
@@ -21,6 +24,8 @@ const GATES := {
 	"return_gate": OBJECTIVE,
 	"tide_gate": OBJECTIVE,
 	"hidden_cache": "",
+	MIRROR_GATE: "last_page",
+	CROWN_GATE: "tide_pearl",
 }
 
 # Author the route and its dependencies first. Place its nodes on a connected
@@ -76,6 +81,14 @@ static func generate(seed: int) -> Dictionary:
 	var vault_side := 1 if rng.randi_range(0, 1) == 0 else -1
 	nodes.append(_node(VAULT, 2 * side + vault_side, -5, -vault_side))
 	links.append(_link("nave", VAULT, PASSAGE_GATE))
+	var hearth_side := 1 if rng.randi_range(0, 1) == 0 else -1
+	nodes.append_array([
+		_node("descent", 6 * side, -4, -side),
+		_node("court", 7 * side, -4, -side),
+		_node("throne", 8 * side, -4, -side),
+		_node("other_hearth", 7 * side, -4 + hearth_side, 0 if hearth_side < 0 else 2),
+	])
+	links.append_array(_below())
 	var layout := {"version": VERSION, "nodes": nodes, "links": links, "key_room": key_room}
 	if validate(layout).is_empty():
 		return layout
@@ -86,6 +99,11 @@ static func generate(seed: int) -> Dictionary:
 static func _wings() -> Array:
 	return [_link("hoist", "font", "tide_gate"), _link("font", "nave"), _link("nave", "apse"),
 		_link("font", "bindery"), _link("bindery", "index"), _link("index", "stacks")]
+
+# The page opens the way down and the pearl opens the throne.
+static func _below() -> Array:
+	return [_link("stacks", "descent", MIRROR_GATE), _link("descent", "court"),
+		_link("court", "other_hearth"), _link("court", "throne", CROWN_GATE)]
 
 static func _node(id: String, x: int, z: int, turn: int) -> Dictionary:
 	return {"id": id, "x": x, "z": z, "turn": turn}
@@ -127,7 +145,9 @@ static func validate(layout: Variant) -> String:
 		return "Unsupported layout"
 	if not layout.get("nodes") is Array or not layout.get("links") is Array:
 		return "Unsupported layout"
-	var expected := Templates.TEMPLATES.size() - int(layout.version < VERSION)
+	var expected := Templates.TEMPLATES.size() - int(layout.version < PASSAGE_LAW)
+	if layout.version < VERSION:
+		expected -= Templates.INVERTED.size()
 	if layout.version < REGIONS:
 		expected -= Templates.CHOIR.size() + Templates.ARCHIVE.size()
 	if layout.version < BELFRY:
@@ -148,7 +168,10 @@ static func validate(layout: Variant) -> String:
 	for id in Templates.CHOIR + Templates.ARCHIVE:
 		if nodes.has(id) != (layout.version >= REGIONS):
 			return "Wrong regional templates"
-	if nodes.has(VAULT) != (layout.version == VERSION):
+	for id in Templates.INVERTED:
+		if nodes.has(id) != (layout.version >= VERSION):
+			return "Wrong inverted rooms"
+	if nodes.has(VAULT) != (layout.version >= PASSAGE_LAW):
 		return "Wrong secret vault placement"
 	if nodes.has("belfry") != (layout.version >= BELFRY) or not nodes.has(layout.get("key_room")):
 		return "Missing required room"
@@ -180,8 +203,8 @@ static func validate(layout: Variant) -> String:
 			gates[link.gate] = link
 	if gates.has("tide_gate") != (layout.version >= REGIONS):
 		return "Invalid cathedral gate"
-	var expected_gates := GATES.size() - int(layout.version < VERSION) - int(layout.version < REGIONS)
-	if gates.has(PASSAGE_GATE) != (layout.version == VERSION) or gates.size() != expected_gates:
+	var expected_gates := GATES.size() - int(layout.version < PASSAGE_LAW) - int(layout.version < REGIONS) - 2 * int(layout.version < VERSION)
+	if gates.has(PASSAGE_GATE) != (layout.version >= PASSAGE_LAW) or gates.size() != expected_gates:
 		return "Invalid gate set"
 	if gates.barracks_gate.a != "hearth" or gates.barracks_gate.b != "gatehouse":
 		return "Missing expedition gate"
@@ -189,7 +212,7 @@ static func validate(layout: Variant) -> String:
 		return "Invalid secret or shortcut placement"
 	if _degree(layout, "cache") != 1 or _degree(layout, "hearth") != 1:
 		return "Secret or sanctuary has an extra entrance"
-	if layout.version == VERSION:
+	if layout.version >= PASSAGE_LAW:
 		if gates[PASSAGE_GATE] != _link("nave", VAULT, PASSAGE_GATE) or _degree(layout, VAULT) != 1:
 			return "Passage needs a single prevalidated vault entrance"
 		if cell(nodes.nave).y != cell(nodes[VAULT]).y:
@@ -200,7 +223,7 @@ static func validate(layout: Variant) -> String:
 				return "Missing regional route"
 		for id in Templates.CHOIR + Templates.ARCHIVE:
 			var degree := 3 if id == "font" else (1 if id in ["apse", "stacks"] else 2)
-			if id == "nave" and layout.version == VERSION:
+			if (id == "nave" and layout.version >= PASSAGE_LAW) or (id == "stacks" and layout.version >= VERSION):
 				degree += 1
 			if _degree(layout, id) != degree:
 				return "Unplanned regional exit"
@@ -209,6 +232,16 @@ static func validate(layout: Variant) -> String:
 				"bindery": "font", "index": "bindery", "stacks": "index"}[id]]
 			if socket(node, direction(node, incoming)) != 2:
 				return "Invalid regional approach"
+	if layout.version >= VERSION:
+		for link: Dictionary in _below():
+			if not layout.links.has(link):
+				return "Missing way down"
+		for id: String in Templates.INVERTED:
+			if _degree(layout, id) != {"descent": 2, "court": 3, "other_hearth": 1, "throne": 1}[id]:
+				return "Unplanned inverted exit"
+			var above: Dictionary = nodes[{"descent": "stacks", "court": "descent", "other_hearth": "court", "throne": "court"}[id]]
+			if socket(nodes[id], direction(nodes[id], above)) != 2:
+				return "Invalid inverted approach"
 	if layout.version >= BELFRY:
 		if not layout.links.has(_link("crossing", "belfry")) or _degree(layout, "belfry") != 1:
 			return "Missing belfry approach"
@@ -220,11 +253,18 @@ static func validate(layout: Variant) -> String:
 		return "Objective unreachable"
 	var returned := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["hidden_cache"])
 	var ordinary := reachable(layout, [KEY, OBJECTIVE], [])
-	var optional_vaults := int(layout.version == VERSION)
-	if not returned.has("hearth") or ordinary.size() != nodes.size() - optional_vaults or ordinary.has(VAULT):
+	var optional_vaults := int(layout.version >= PASSAGE_LAW)
+	var below: int = Templates.INVERTED.size() if layout.version >= VERSION else 0
+	if not returned.has("hearth") or ordinary.size() != nodes.size() - optional_vaults - below or ordinary.has(VAULT):
 		return "Disconnected room or blocked return"
 	if optional_vaults and not reachable(layout, [KEY, OBJECTIVE, PASSAGE], []).has(VAULT):
 		return "Passage cannot reach the vault"
+	if below > 0:
+		var paged := reachable(layout, [KEY, OBJECTIVE, "last_page"], [])
+		if ordinary.has("descent") or not paged.has("other_hearth") or paged.has("throne"):
+			return "The way down opens out of order"
+		if not reachable(layout, [KEY, OBJECTIVE, "last_page", "tide_pearl"], []).has("throne"):
+			return "Throne unreachable"
 	var backtrack := reachable(layout, [KEY, OBJECTIVE], [], "watch_post", ["return_gate", "hidden_cache"])
 	if not backtrack.has("hearth") or returned.hearth >= backtrack.hearth:
 		return "Shortcut does not shorten the return"

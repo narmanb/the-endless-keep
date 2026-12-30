@@ -6,7 +6,7 @@ const VERSION := 3
 const DEFAULT_SEED := 180013
 const MAX_SEED := 2147483647
 const COMBAT_DEFAULT := {"health": 100.0, "flasks": 2, "charges": 3}
-const CHECKPOINTS := ["hearth", "watch_post"]
+const CHECKPOINTS := ["hearth", "watch_post", "other_hearth"]
 
 var path: String
 
@@ -19,6 +19,19 @@ static func new_run(seed: int) -> Dictionary:
 		"layout": Expedition.generate(seed), "visited": ["hearth"],
 		"combat": COMBAT_DEFAULT.duplicate(), "defeated": [], "progress": Journal.fresh(),
 	}
+
+# A new Keep around the same traveller. Knowledge, steel and marks come along.
+# Keys, relics and the route do not.
+const KEPT := ["law_silence", "law_passage", "bellheart"]
+static func turned(state: Dictionary, seed: int) -> Dictionary:
+	var next := new_run(seed)
+	next.items = state.items.filter(func(id): return id in KEPT)
+	var old: Dictionary = state.progress
+	for field in ["marks", "bank", "gear", "chest", "equipped", "ranks", "rescued", "abilities"]:
+		next.progress[field] = old[field].duplicate() if old[field] is Array or old[field] is Dictionary else old[field]
+	next.progress.depth = int(old.get("depth", 0)) + 1
+	next.combat.flasks += int(old.abilities.has("third_draught"))
+	return next
 
 func read() -> Dictionary:
 	var data: Variant = _read_json(path)

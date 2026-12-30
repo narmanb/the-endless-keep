@@ -33,7 +33,7 @@ var move := "strike"
 var special := 0.0
 var struck := false
 var summoned := false
-var volleys := 0
+var sprang := false
 var skin: ShaderMaterial
 var alert: MeshInstance3D
 var tell_material: StandardMaterial3D
@@ -299,9 +299,10 @@ func _choose(distance: float) -> String:
 				return "leap"
 		"king":
 			if special == 0.0 and distance > 3.2:
-				special = 2.4 if _enraged() else 3.6
-				volleys += 1
-				return "leap" if volleys % 3 == 0 and distance < 6.5 else "volley"
+				special = 1.9 if _enraged() else 2.5
+				# Volleys from afar. In the middle ground he leaps, never twice running.
+				sprang = distance < 6.2 and not sprang
+				return "leap" if sprang else "volley"
 			if close and special == 0.0:
 				special = 4.2
 				return "slam"

@@ -10,7 +10,7 @@ const Store = preload("res://game/persistence/checkpoints.gd")
 const Preferences = preload("res://game/persistence/preferences.gd")
 const Expedition = preload("res://game/world/expedition_layout.gd")
 const Journal = preload("res://game/progression/journal.gd")
-const SERVICES := ["storage", "forge", "scribe", "hearth_gateway", "watch_gateway"]
+const SERVICES := ["storage", "forge", "scribe", "hearth_gateway", "watch_gateway", "other_gateway"]
 const Arena = preload("res://game/combat/arena.gd")
 
 var store := Store.new()
@@ -130,7 +130,7 @@ func _command(action: String) -> void:
 			_show_page("inventory")
 		"recover":
 			_recover()
-		"travel", "muster":
+		"travel", "muster", "turn":
 			_gateway_action(action)
 		"new":
 			if not FileAccess.file_exists(store.path):
@@ -204,6 +204,8 @@ func _back() -> void:
 			_show_page(controls_origin)
 		"inventory":
 			_show_page(inventory_origin)
+		"crowned":
+			_show_page("")
 		"map":
 			_show_page(map_origin)
 		"confirm_new":
@@ -218,6 +220,8 @@ func _world_interaction(kind: String, id: String) -> void:
 			_notice(world.bells.ring(id, state), 5.0)
 		"catalogue":
 			_notice(Barracks.Wings.read_index(world, state, id), 7.0)
+		"note":
+			_notice("By order: no fire is to be lit in the Court Above. He can smell it. Bring the pearl if you mean to end him.", 9.0)
 		"inscription":
 			_notice(world.bells.inscription(), 9.0)
 		"passage":
@@ -236,12 +240,17 @@ func _world_interaction(kind: String, id: String) -> void:
 				"tide_gate": "Drowned Cathedral ahead. Guard to wade quietly. The side aisle leads to the Archive.",
 				"return_gate": "Shortcut open. Follow the passage back to the Gatehouse.",
 				"hidden_cache": "A hidden reliquary lies beyond.",
+				Expedition.MIRROR_GATE: "The shelves turn over. The floor beyond was a ceiling once.",
+				Expedition.CROWN_GATE: "The pearl dims. Something on the throne lifts its head.",
 			}.get(id, "Passage opened."))
 		"locked":
 			_notice({
 				Expedition.PASSAGE: "The choir door is sealed. Find Passage beneath the rose window.",
 				"index_seal": "The page is bound. Read the ledger in the Bindery, then turn the Index.",
 				"iron_key": "Find the Iron Key in a side chamber.",
+				"last_page": "The door is a blank page. Bring the name it lost.",
+				"tide_pearl": "An empty socket the size of a pearl. The choir kept one beneath the rose window.",
+				"king": "Defeat the Unlit King to take his crown.",
 				"warden": "Defeat the Cinder Warden to claim the Oath Token.",
 			}.get(id, "Recover the Oath Token at the Watch Post to open this gate."))
 		"talk":
@@ -265,6 +274,9 @@ func _world_interaction(kind: String, id: String) -> void:
 			state.items.append(id)
 			if id in ["tide_pearl", "last_page", "choir_votive"]:
 				state.progress.marks += 24
+			if id == "unlit_crown":
+				_crown()
+				return
 			if id == "sentry_pay":
 				state.progress.marks += 12
 			if id == Expedition.PASSAGE:
@@ -291,7 +303,7 @@ func _world_interaction(kind: String, id: String) -> void:
 				return
 			state.checkpoint = id
 			state.combat = updated.combat
-			if id == "hearth" and is_instance_valid(combat):
+			if id in ["hearth", "other_hearth"] and is_instance_valid(combat):
 				combat.fighter.rest()
 			else:
 				player.restore_stamina()
@@ -540,7 +552,7 @@ func _notice(text: String, seconds := 2.7) -> void:
 func _checkpoint(destination: String) -> Dictionary:
 	var updated := state.duplicate(true)
 	updated.checkpoint = destination
-	if destination == "hearth":
+	if destination in ["hearth", "other_hearth"]:
 		updated.combat = Store.COMBAT_DEFAULT.duplicate()
 		updated.combat.flasks += int(updated.progress.abilities.has("third_draught"))
 	elif is_instance_valid(combat):
@@ -571,18 +583,24 @@ func _progress_action(command: String) -> void:
 	_show_page(page)
 
 func _gateway_action(action: String) -> void:
-	if page not in ["hearth_gateway", "watch_gateway"] or not state.progress.unlocks.has("watch_gateway"):
+	if page not in ["hearth_gateway", "watch_gateway", "other_gateway"]:
+		return
+	if page != "other_gateway" and not state.progress.unlocks.has("watch_gateway"):
 		return
 	var at_hearth := page == "hearth_gateway"
-	if world.room_at(player.global_position) != ("hearth" if at_hearth else "watch_post"):
+	if world.room_at(player.global_position) != ("hearth" if at_hearth else page.trim_suffix("_gateway").replace("watch", "watch_post").replace("other", "other_hearth")):
+		return
+	if action == "turn":
+		if at_hearth and Journal.can_turn(state):
+			_turn_keep()
 		return
 	var destination := "watch_post" if at_hearth and action == "travel" else "hearth"
 	var updated := _checkpoint(destination)
 	if action == "muster":
 		if not at_hearth:
 			return
-		updated.defeated = updated.defeated.filter(func(id): return id == Journal.WARDEN)
-		updated.progress.claims = updated.progress.claims.filter(func(id): return id == Journal.WARDEN)
+		updated.defeated = updated.defeated.filter(func(id): return id in Journal.LASTING)
+		updated.progress.claims = updated.progress.claims.filter(func(id): return id in Journal.LASTING)
 		updated.progress.musters += 1
 	if store.write(updated) != OK:
 		ui.show_error("The gateway could not save your progress.")
@@ -591,6 +609,34 @@ func _gateway_action(action: String) -> void:
 	_show_page("")
 	if action == "muster":
 		_notice("The Barracks have rallied. Depart from Last Hearth.")
+
+func _crown() -> void:
+	state.progress.quests.append("unlit_king")
+	var spoils := "You take up the Kingsbrand."
+	if state.progress.gear.has("kingsbrand") or state.progress.chest.has("kingsbrand"):
+		state.progress.marks += 60
+		spoils = "Sixty marks were melted into the band."
+	else:
+		state.progress.gear.append("kingsbrand")
+		state.progress.equipped = "kingsbrand"
+	if not state.progress.unlocks.has("watch_gateway"):
+		state.progress.unlocks.append("watch_gateway")
+	_show_page("crowned")
+	ui.crown_spoils.text = spoils
+
+func _turn_keep() -> void:
+	var candidate := randi_range(1, Store.MAX_SEED)
+	for attempt in 64:
+		if Expedition.generate(candidate) != state.layout:
+			break
+		candidate = wrapi(candidate + 1, 1, Store.MAX_SEED)
+	var next := Store.turned(state, candidate)
+	if store.write(next) != OK:
+		ui.show_error("The Keep could not save this turning.")
+		return
+	_build_run(next)
+	_show_page("")
+	_notice("The Keep turns over. Depth %d. Its walls and its dead are not where you left them." % (int(next.progress.depth) + 1), 8.0)
 
 func _recover() -> void:
 	if page != "fallen" or pending_recovery.is_empty():

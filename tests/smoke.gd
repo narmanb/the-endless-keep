@@ -31,7 +31,7 @@ func _run() -> void:
 	_check(keep.store.read().seed == test_seed, "seed flag reaches persisted run")
 	var saved_layout: Dictionary = keep.store.read().layout
 	_check(Expedition.generate(test_seed) == saved_layout, "layout is deterministic and saved on creation")
-	_check(keep.world.rooms.size() == 20, "new expedition includes the optional choir vault")
+	_check(keep.world.rooms.size() == 24, "new expedition includes the choir vault and the Inverted Keep")
 	await _key(KEY_M)
 	_check(keep.page == "map" and keep.ui.automap.positions.has("gatehouse"), "keyboard opens map with adjacent room")
 	_check(not keep.ui.automap.positions.has("cache"), "automap conceals secret room")
@@ -278,6 +278,14 @@ func _run() -> void:
 	_check(keep.page == "title" and keep.store.read().items.has("barracks_oath_token"),
 		"canceling new game preserves checkpoint")
 	var original := Store.new_run(test_seed)
+	original.layout.version = 5
+	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id not in Layout.INVERTED)
+	original.layout.links = original.layout.links.filter(func(link): return link.b not in Layout.INVERTED)
+	Store.write_json(save_path, original)
+	keep.ui.command.emit("continue")
+	_check(keep.world.rooms.size() == 20 and keep.world.fixtures.has(Expedition.PASSAGE_GATE) and
+		not keep.world.fixtures.has(Expedition.MIRROR_GATE), "version five keeps its vault and closed Stacks wall")
+	keep.ui.command.emit("title")
 	original.layout.version = 4
 	original.layout.nodes = original.layout.nodes.filter(func(n): return n.id != Expedition.VAULT)
 	original.layout.links = original.layout.links.filter(func(link): return link.b != Expedition.VAULT)

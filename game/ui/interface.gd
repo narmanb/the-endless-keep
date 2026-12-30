@@ -39,6 +39,7 @@ var menu_error: Label
 var automap: Map
 var silence_status: Label
 var map_heading: Label
+var crown_spoils: Label
 var map_location: Label
 
 func _ready() -> void:
@@ -120,6 +121,13 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_heading("You fell in the Keep", 35)
 			_caption(Journal.DEATH_RULE)
 			_button("Return to Last Hearth", "recover")
+		"crowned":
+			_heading("The King is out", 40)
+			crown_spoils = _heading("", 23)
+			_caption("The crown is cold and heavier than it looks. Under it the Keep has already begun to turn.")
+			_caption("Depth %d   ·   Foes put down %d   ·   Marks in hand %d" % [int(run.progress.get("depth", 0)) + 1, run.defeated.size(), run.progress.marks])
+			_caption("Carry it home. The oath gateway at Last Hearth will turn the Keep over: a new route, harder foes, richer marks and hotter forges. You keep your gear, lessons and marks.")
+			_button("Go on", "back")
 		"pause":
 			_heading("Expedition paused", 35)
 			_button("Resume", "resume")
@@ -156,7 +164,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_caption(_objective(run))
 			_caption("H  Last Hearth    □  Visited    ?  Unexplored\n─  Open passage    dashed  Closed    ×  Locked")
 			_button("Close Map", "back")
-		"inventory", "storage", "forge", "scribe", "hearth_gateway", "watch_gateway":
+		"inventory", "storage", "forge", "scribe", "hearth_gateway", "watch_gateway", "other_gateway":
 			_progress_page(page, run)
 		"settings":
 			_heading("Settings", 35)
@@ -190,7 +198,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 		_:
 			assert(false, "Unknown menu page")
 	if page == "title" or page == "pause":
-		_caption("Seed %d" % seed)
+		var depth := int(run.progress.get("depth", 0)) if run.has("progress") else 0
+		_caption("Seed %d" % seed + ("   ·   Depth %d" % (depth + 1) if depth > 0 else ""))
 	menu_error = Label.new()
 	menu_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu_error.add_theme_color_override("font_color", Color("#f0a490"))
@@ -214,6 +223,18 @@ func _engine_notices() -> void:
 	_button("Back", "back")
 
 func _objective(run: Dictionary) -> String:
+	if run.items.has("unlit_crown"):
+		return "Carry the crown to the oath gateway at Last Hearth and turn the Keep."
+	if run.layout.version >= 6 and run.items.has("barracks_oath_token"):
+		if run.doors.has("crown_gate"):
+			return "Defeat the Unlit King."
+		if run.doors.has("mirror_gate"):
+			return "Go down through the Inverted Keep." if run.items.has("tide_pearl") else "The throne door wants the Tide Pearl from the Cathedral."
+		if run.items.has("last_page"):
+			return "Read the page to the blank door in the Redacted Stacks."
+		if run.doors.has("tide_gate"):
+			return "Find the Tide Pearl in the Cathedral and the last page in the Archive."
+		return "Open the tide gate in Counterweight Hall. Two relics wait beyond."
 	if run.items.has("barracks_oath_token"):
 		return "Oath recovered · Save at a shrine or take a gateway."
 	if run.defeated.has(Journal.WARDEN):
@@ -228,7 +249,7 @@ func _progress_page(page: String, run: Dictionary) -> void:
 	var journal: Dictionary = run.progress
 	var title: String = {
 		"inventory": "Inventory", "storage": "Sanctuary chest", "forge": "Mara’s forge",
-		"scribe": "Iven the scribe", "hearth_gateway": "Oath gateway", "watch_gateway": "Oath gateway",
+		"scribe": "Iven the scribe", "hearth_gateway": "Oath gateway", "watch_gateway": "Oath gateway", "other_gateway": "Oath gateway",
 	}[page]
 	_heading(title, 35)
 	if page in ["inventory", "storage", "forge"]:
@@ -250,6 +271,7 @@ func _progress_page(page: String, run: Dictionary) -> void:
 					"law_silence": "Silence · Spend one bolt charge to quiet your actions for 12 seconds.",
 					"law_passage": "Passage · Open the sealed choir door for ten loose marks.",
 					"choir_votive": "Choir’s votive · An offering for those who return.",
+					"unlit_crown": "The unlit crown · Turns the Keep over at the Last Hearth gateway.",
 					"index_seal": "Index seal · Unbinds the last page and weakens the Censor.",
 					"last_page": "Last page · The names of those left in the cells.",
 					"tide_pearl": "Tide pearl · The choir fell silent when the water rose.",
@@ -296,12 +318,17 @@ func _progress_page(page: String, run: Dictionary) -> void:
 				_caption(lesson.description)
 				_button("Learn %s · %d marks" % [lesson.name, lesson.price], "progress/learn/" + perk, journal.marks < lesson.price)
 		_:
-			if journal.unlocks.has("watch_gateway"):
+			if page == "other_gateway":
+				_button("Return to Last Hearth", "travel")
+			elif journal.unlocks.has("watch_gateway"):
 				_button("Travel to Watch Post" if page == "hearth_gateway" else "Return to Last Hearth",
 					"travel")
 				if page == "hearth_gateway":
 					_caption("Rally restores ordinary foes and their loot. Your map, gates and Warden victory stay recorded.")
 					_button("Rally the Barracks", "muster")
+					if Journal.can_turn(run):
+						_caption("Turning the Keep builds a new route at depth %d. Foes are stronger and pay more, and Mara can temper two ranks further. You keep marks, gear, lessons, laws and the Bellheart. Keys and relics stay behind." % (int(journal.get("depth", 0)) + 2))
+						_button("Turn the Keep", "turn")
 			else:
 				_caption("Claim the Oath Token at the Watch Post to awaken the gateways.")
 	_button("Back", "back")

@@ -2,6 +2,8 @@ extends RefCounted
 
 const STARTER := "hearthblade"
 const WARDEN := "watch_post/keeper"
+const KING := "throne/king"
+const LASTING := [WARDEN, KING]
 const GEAR := {
 	"hearthblade": {"name": "Hearthblade", "description": "Balanced steel. Standard reach and stamina cost.", "price": 0},
 	"longblade": {"name": "Ash Longblade", "description": "+7 melee damage and +0.25 m reach. Costs 4 more stamina per swing.", "price": 18,
@@ -66,6 +68,13 @@ static func valid(data: Variant) -> bool:
 
 static func _whole(value: Variant, lower: int, upper: int) -> bool:
 	return (value is int or value is float) and value >= lower and value <= upper and value == floorf(value)
+
+# The King's crown turns the Keep. Expeditions from before the Inverted Keep
+# was mapped turn once both relics are home.
+static func can_turn(run: Dictionary) -> bool:
+	if run.layout.version >= 6:
+		return run.items.has("unlit_crown")
+	return run.items.has("last_page") and run.items.has("tide_pearl")
 
 static func price(record: Dictionary, item: String) -> int:
 	return 12 * (int(record.ranks.get(item, 0)) + 1)

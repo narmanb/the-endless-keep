@@ -11,6 +11,7 @@ const Encounters = preload("res://game/combat/encounters.gd")
 const Models = preload("res://game/art/combat_models.gd")
 const Dressing = preload("res://game/art/barracks_kit.gd")
 const Wings = preload("res://game/world/wings.gd")
+const Inverted = preload("res://game/world/inverted.gd")
 const Belfry = preload("res://game/world/belfry.gd")
 const SKY = preload("res://game/art/twilight.gdshader")
 const ITEM_ID := "barracks_oath_token"
@@ -54,6 +55,8 @@ func build(state: Dictionary) -> void:
 		match room.dress:
 			"tidal", "shelves", "vault":
 				Wings.furnish(kit, room)
+			"inverted":
+				Inverted.furnish(kit, room, int(state.seed))
 			"courtyard":
 				_courtyard(kit, room)
 			"piers":
@@ -79,7 +82,9 @@ func build(state: Dictionary) -> void:
 			_watch_fixtures(kit, room, state)
 		if room.dress in ["tidal", "shelves"]:
 			Wings.install(self, kit, room, state)
-		if plan.version >= Expedition.VERSION:
+		if room.dress == "inverted":
+			Inverted.install(self, kit, room, state)
+		if plan.version >= Expedition.PASSAGE_LAW:
 			Wings.install_law(self, kit, room, state)
 		if room.id == "ward":
 			Dressing.shield(kit, Vector3.ZERO, 0.55, true)
@@ -243,6 +248,8 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 		"return_gate": "Open the return shortcut",
 		"tide_gate": "Open the Drowned Cathedral with the Oath Token",
 		"hidden_cache": "Shift the loose masonry",
+		Expedition.MIRROR_GATE: "Read the missing name to the door",
+		Expedition.CROWN_GATE: "Set the Tide Pearl in the door",
 	}[gate]
 	var gate_z := 0.0
 	var kind := "door"
@@ -530,6 +537,9 @@ func _fixture(kit: Kit, id: String, kind: String, label: String, point: Vector3,
 func _fixture_used(fixture: Fixture) -> void:
 	if fixture.id == "last_page" and not inventory.has("index_seal"):
 		interacted.emit("locked", "index_seal")
+		return
+	if guard_objective and fixture.id == "unlit_crown" and not slain.has(Encounters.KING_ID):
+		interacted.emit("locked", "king")
 		return
 	if guard_objective and fixture.id == ITEM_ID and not slain.has(Encounters.KEEPER_ID):
 		interacted.emit("locked", "warden")

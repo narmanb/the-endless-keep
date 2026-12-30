@@ -4,7 +4,7 @@ config_version=5
 config/name="The Endless Keep"
 config/icon="res://game/art/app-icon.png"
 run/main_scene="res://game/keep.tscn"
-config/version="0.9.1-test4"
+config/version="0.9.1-test5"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
@@ -22,3 +22,14 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+surface_grain={
+"type": "int",
+"value": 0
+}
+surface_strokes={
+"type": "bool",
+"value": false
+}

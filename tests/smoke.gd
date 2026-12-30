@@ -173,11 +173,13 @@ func _run() -> void:
 	_check(keep.page == "pause" and keep.player.position == paused_position, "pause freezes movement")
 	keep.ui.command.emit("settings")
 	keep.ui.command.emit("setting_height")
+	for key in ["style", "art", "render"]:
+		keep.ui.command.emit("setting_" + key)
 	keep.ui.command.emit("setting_frame_limit")
 	_check(Engine.max_fps == 60, "frame limit changes live to 60 FPS")
 	keep.ui.command.emit("setting_frame_limit")
 	_check(Engine.max_fps == 30, "frame limit changes live to 30 FPS")
-	_check(keep.view.world.size.y == 360, "settings changes internal resolution immediately")
+	_check(keep.view.output.y == 240 and keep.view.world.size.y == 480, "settings changes internal resolution immediately")
 	_check(keep.ui.get_viewport() != keep.view.world, "resolution leaves HUD independent")
 	keep.ui.command.emit("back")
 	await _key(KEY_ESCAPE)
@@ -187,7 +189,12 @@ func _run() -> void:
 	remove_child(keep)
 	keep.free()
 	_launch()
-	_check(keep.view.world.size.y == 360, "resolution preference survives restart")
+	_check(keep.view.output.y == 240, "resolution preference survives restart")
+	_check(keep.preferences.style == "painted" and keep.preferences.art == "off" and keep.preferences.render == "average2",
+		"graphics choices survive restart")
+	keep._adjust_setting("look_reset")
+	_check(keep.view.world.size.y == 180 and not keep.view.finishing and keep.preferences.style == "keep"
+		and keep.preferences.frame_limit == 30, "restoring the Keep look leaves other settings alone")
 	_check(keep.preferences.frame_limit == 30 and Engine.max_fps == 30, "frame limit survives restart")
 	keep._adjust_setting("frame_limit")
 	_check(Engine.max_fps == 0, "display default restores the original frame limit")

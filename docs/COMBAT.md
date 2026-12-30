@@ -13,6 +13,19 @@ Light strikes give you a quick opening. Heavy strikes spend more stamina and int
 
 The hearth tender offers directions. Rest at Last Hearth to refill health, two draughts and three bolts. Watch Post saves your remaining supplies. If you fall, you return to Last Hearth with gear and discoveries and lose half your loose marks. See the [progression guide](PROGRESSION.md) for recovery and equipment.
 
+## Impact
+
+Contact is shown in the world, not in text. `game/combat/arena.gd` picks the contact point and `game/combat/impact.gd` draws it.
+
+- A struck enemy flashes, holds for 0.065 seconds (0.11 for heavy), rocks away from the blow and is pushed back. Armor that turns the blow throws sparks and rings. An opening throws ash and embers with a duller cut. The Warden moves about a third as far.
+- An enemy that is winding up flashes and rocks but is not pushed, because a light blow does not interrupt it. A heavy blow does, except on the Warden.
+- The blade catches for a moment on contact and then makes up the time. Attack timing and recovery are unchanged.
+- When you are struck, the view recoils, a red arc and edge stain point at the attacker, and you are pushed back slightly. A blow that stops a swing bats the sword aside from where it was.
+- A block drives the shield back with a small amber mark. A perfect guard punches it forward and throws the attacker back.
+- Turning off **Camera sway and hit shake** stops the view movement. The other cues remain.
+
+Idea for later: a perk that turns a blow taken mid-swing into a sword block for half damage. `fighter.gd` already knows this case where it sets `reel_clock`.
+
 ## Encounters
 
 | Creature | Health | Base damage | Windup | Recovery | Read in play |
@@ -32,7 +45,7 @@ The encounter table derives a budget from the template's difficulty. Spawn check
 
 ## Tuning
 
-- Light strike costs 12 stamina and deals 35 base damage over 2.27 m. Heavy costs 28 and deals 65 over 2.62 m. Their windups are 0.13 and 0.39 seconds.
+- Light strike costs 12 stamina and deals 35 base damage over 2.04 m. Heavy costs 28 and deals 65 over 2.23 m. Their windups are 0.32 and 0.54 seconds.
 - Ember bolt costs 20 stamina and one charge. It deals 44 base damage at up to 11 m along the aimed line. Draughts restore up to 42 health, or 57 with the Bellheart.
 - Perfect guard has a 0.19 second window and costs 7 stamina. Regular guard spends stamina based on incoming damage and passes 23% of that damage through.
 - Dodge costs 22 stamina. Its invulnerability lasts about 0.19 seconds and occupies part of the 0.40 second recovery.

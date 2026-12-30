@@ -14,6 +14,7 @@ const RAMPS := [
 	["360f2c", "611931", "92203a", "b6313c", "d95042", "ee8e4f"],
 	["1c2530", "273d3a", "475844", "69713b", "8d914b", "b4ab64"],
 ]
+const Donor = preload("res://game/art/donor/styles.gd")
 static var cached: ImageTexture
 
 static func atlas() -> ImageTexture:
@@ -56,8 +57,27 @@ static func atlas() -> ImageTexture:
 		if tile in [ASHLAR, PAVING, WOOD]:
 			_courses(paint, tile, rng)
 		image.blit_rect(paint, Rect2i(0, 0, TILE, TILE), offset)
+	keep_paint = image.duplicate()
+	painted_style = "keep"
+	image.generate_mipmaps()
 	cached = ImageTexture.create_from_image(image)
 	return cached
+
+static var keep_paint: Image
+static var painted_style := ""
+
+# Repaint the shared atlas in place. Every room's material follows at once.
+static func use_style(style: String) -> void:
+	atlas()
+	if style == painted_style:
+		return
+	painted_style = style
+	var image: Image = keep_paint.duplicate()
+	var tiles := Donor.tiles(style)
+	for tile: int in tiles:
+		image.blit_rect(tiles[tile], Rect2i(0, 0, TILE, TILE), Vector2i(tile % 4, tile / 4) * TILE)
+	image.generate_mipmaps()
+	cached.update(image)
 
 static func _courses(image: Image, tile: int, rng: RandomNumberGenerator) -> void:
 	var height := 16 if tile != PAVING else 32
@@ -91,7 +111,8 @@ static var cached_combat: ImageTexture
 static func combat_texture() -> ImageTexture:
 	if cached_combat:
 		return cached_combat
-	var colors := atlas().get_image()
+	atlas()
+	var colors := keep_paint
 	var finish := Image.create(64, 64, false, Image.FORMAT_RGB8)
 	for y in 64:
 		for x in 64:

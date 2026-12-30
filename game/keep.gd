@@ -4,6 +4,7 @@ const Bindings = preload("res://game/player/bindings.gd")
 const Explorer = preload("res://game/player/explorer.gd")
 const Barracks = preload("res://game/world/barracks.gd")
 const WorldView = preload("res://game/presentation/world_view.gd")
+const Looks = preload("res://game/presentation/looks.gd")
 const Interface = preload("res://game/ui/interface.gd")
 const Store = preload("res://game/persistence/checkpoints.gd")
 const Preferences = preload("res://game/persistence/preferences.gd")
@@ -158,6 +159,8 @@ func _command(action: String) -> void:
 			_show_page("controls")
 		"credits":
 			_show_page("credits")
+		"graphics":
+			_show_page("graphics")
 		"settings":
 			settings_origin = page
 			_show_page("settings")
@@ -193,7 +196,7 @@ func _back() -> void:
 			_show_page("pause")
 		"pause":
 			_show_page("")
-		"credits":
+		"credits", "graphics":
 			_show_page("settings")
 		"settings":
 			_show_page(settings_origin)
@@ -323,6 +326,7 @@ func _process(delta: float) -> void:
 		ui.update_silence(false, 0.0, 0.0, 0)
 		ui.update_combat(-1.0, 0, 0, "", 0.0)
 	ui.update_touch_state(move_finger >= 0, guarded)
+	view.set_view_angle(player.head.rotation.x, deg_to_rad(player.camera.fov))
 	if notice_seconds > 0:
 		notice_seconds -= delta
 		if notice_seconds <= 0:
@@ -467,7 +471,17 @@ func _notification(what: int) -> void:
 func _adjust_setting(key: String) -> void:
 	match key:
 		"height":
-			preferences.height = _next_option(Preferences.HEIGHTS, preferences.height)
+			preferences.height = _next_option(Looks.HEIGHTS, preferences.height)
+		"style":
+			preferences.style = _next_option(Looks.STYLES.keys(), preferences.style)
+		"art":
+			preferences.art = _next_option(Looks.ARTS.keys(), preferences.art)
+		"render":
+			preferences.render = _next_option(Looks.RENDERS.keys(), preferences.render)
+		"blend":
+			preferences.blend = _next_option(Looks.BLENDS, preferences.blend)
+		"look_reset":
+			preferences.merge(Looks.DEFAULTS, true)
 		"frame_limit":
 			preferences.frame_limit = _next_option(Preferences.FRAME_LIMITS, preferences.frame_limit)
 		"sensitivity":
@@ -491,8 +505,8 @@ func _apply_settings() -> void:
 	if is_instance_valid(combat):
 		combat.keep_action_sounds = preferences.silence_audio
 	Engine.max_fps = preferences.frame_limit
-	view.height_limit = preferences.height
-	view.update_resolution()
+	view.apply_look(preferences)
+	view.set_view_angle(player.head.rotation.x, deg_to_rad(player.camera.fov))
 	player.sensitivity = preferences.sensitivity
 	player.sway_enabled = preferences.sway
 	ui.configure(preferences.interface_scale, OS.has_feature("mobile") or preferences.touch)
@@ -588,7 +602,7 @@ func _recover() -> void:
 	_show_page("")
 	_notice("Returned to Last Hearth with your surviving marks.")
 
-func _on_hurt(dead: bool) -> void:
+func _on_hurt(dead: bool, bearing: float, strength: float, blocked: bool) -> void:
 	if dead:
 		pending_recovery = _checkpoint("hearth")
 		pending_recovery.progress.marks -= int(pending_recovery.progress.marks) / 2
@@ -597,4 +611,4 @@ func _on_hurt(dead: bool) -> void:
 		if not recovery_saved:
 			ui.show_error("Recovery could not save. Free some storage and retry.")
 	else:
-		ui.flash_damage()
+		ui.hurt_mark.show_hit(bearing, strength, blocked)

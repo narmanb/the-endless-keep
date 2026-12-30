@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 
 uniform sampler2D brush : filter_nearest;
+uniform float flash = 0.0;
 varying vec3 pigment;
 varying float lift;
 
@@ -18,5 +19,5 @@ void fragment() {
 	vec3 paint = texture(brush, UV).rgb;
 	vec3 cloth = pigment * paint * light;
 	float hot = smoothstep(0.88, 0.98, max(pigment.r, pigment.b));
-	ALBEDO = mix(cloth, pigment, 0.58 * hot);
+	ALBEDO = mix(mix(cloth, pigment, 0.58 * hot), vec3(1.0, 0.90, 0.72), flash);
 }

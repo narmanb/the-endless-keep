@@ -1,7 +1,7 @@
 extends Node3D
 
 signal reported(text: String)
-signal player_hurt(dead: bool)
+signal player_hurt(dead: bool, bearing: float, strength: float, blocked: bool)
 
 const Expedition = preload("res://game/world/expedition_layout.gd")
 const SILENCE_DURATION := 12.0
@@ -12,6 +12,7 @@ const Creature = preload("res://game/combat/creature.gd")
 const Fighter = preload("res://game/combat/fighter.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 const Foley = preload("res://game/combat/foley.gd")
+const Impact = preload("res://game/combat/impact.gd")
 const Trap = preload("res://game/combat/floor_trap.gd")
 const Models = preload("res://game/art/combat_models.gd")
 
@@ -19,6 +20,7 @@ var world: Node3D
 var explorer: CharacterBody3D
 var fighter: Fighter
 var sound: Foley
+var impact: Impact
 var state: Dictionary
 var room_id := ""
 var creatures: Array[Creature] = []
@@ -34,6 +36,8 @@ func _ready() -> void:
 	sound = Foley.new()
 	add_child(sound)
 	sound.start_air(int(state.seed))
+	impact = Impact.new()
+	add_child(impact)
 	fighter = Fighter.new()
 	fighter.arena = self
 	fighter.explorer = explorer
@@ -182,7 +186,9 @@ func defeated(foe: Creature) -> void:
 	if not state.defeated.has(foe.id):
 		state.defeated.append(foe.id)
 		_drop(foe.id)
-	report("%s defeated" % foe.stats.name)
+	sound.play_effect("fall", foe.global_position, -5.0, 0.72 if foe.type == "keeper" else randf_range(0.94, 1.08))
+	if foe.type == "keeper":
+		report("The Warden has fallen. Claim the Oath Token.")
 
 func invoke_silence() -> void:
 	if not state.items.has(Expedition.SILENCE):
@@ -210,7 +216,8 @@ func noise(at: Vector3, reach: float) -> void:
 
 func player_hit(move: String, attack: Dictionary) -> void:
 	var eye: Vector3 = explorer.camera.global_position
-	var aim: Vector3 = -explorer.camera.global_basis.z
+	# The head holds the true aim while the camera shakes.
+	var aim: Vector3 = -explorer.head.global_basis.z
 	var target: Creature
 	var best: float = attack.reach
 	for foe in creatures:
@@ -229,16 +236,35 @@ func player_hit(move: String, attack: Dictionary) -> void:
 		_spell_trace(eye - Vector3.UP * 0.12, end)
 	if target:
 		tracked = target
-		sound.play_effect("hit", target.global_position)
-		if attack.get("thrust", false):
-			report("Thrust landed")
-		elif move == "heavy":
-			report("Heavy strike")
-		elif move == "spell":
-			report("Ember bolt hit")
-		else:
-			report("Strike landed")
-		target.damage(attack.hit, move == "heavy" and (target.type != "keeper" or target.behavior != "windup"))
+		_land(target, move, attack, eye, aim)
+
+# Contact is shown on the enemy and felt in the sword and view. No text.
+func _land(target: Creature, move: String, attack: Dictionary, eye: Vector3, aim: Vector3) -> void:
+	var heavy := move == "heavy"
+	var thrust: bool = attack.get("thrust", false)
+	var steel := target.armored()
+	var away := aim
+	away.y = 0.0
+	away = away.normalized()
+	# Put the mark where the aim crosses the body, kept within its silhouette.
+	var center := target.point()
+	var at := eye + aim * maxf(0.4, eye.distance_to(center) - target.radius)
+	var drift := at - (center - away * target.radius)
+	at = center - away * (target.radius + 0.05) + Vector3(drift.x, 0, drift.z).limit_length(target.radius * 0.7)
+	at.y = center.y + clampf(drift.y, -0.45, 0.30) * target.stats.size
+	var push := 4.2 if heavy else (3.0 if thrust else (2.2 if move == "spell" else 1.7))
+	target.damage(attack.hit, heavy and (target.type != "keeper" or target.behavior != "windup"), away * push)
+	var kind := "bolt" if move == "spell" else ("steel" if steel else "flesh")
+	var cut: Variant = null
+	if move != "spell" and not thrust:
+		cut = 0.83 if heavy else 0.64
+	impact.strike(at, away, kind, heavy, cut)
+	var level := -2.0 if heavy else -5.0
+	sound.play_effect("clang" if steel else "cut", at, level, randf_range(0.93, 1.07) * (0.82 if heavy else 1.0))
+	if heavy:
+		sound.play_effect("thud", at, -3.0, randf_range(0.95, 1.05))
+	if move != "spell":
+		fighter.bite(heavy)
 
 func clear_line(from: Vector3, to: Vector3, source: CollisionObject3D, target: CollisionObject3D = null) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | Creature.LAYER, [source.get_rid()])
@@ -249,6 +275,11 @@ func _ray_end(from: Vector3, to: Vector3) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | Creature.LAYER, [explorer.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.get("position", to)
+
+func inside_room(foe: Creature, point: Vector3) -> bool:
+	var room: Dictionary = world.rooms_by_id[foe.room_id]
+	var local: Vector3 = world.room_groups[foe.room_id].to_local(point)
+	return absf(local.x) <= room.size.x * 0.5 - 0.56 and absf(local.z - room.center_z) <= room.size.z * 0.5 - 0.62
 
 func bounded_step(foe: Creature, destination: Vector3) -> Vector3:
 	var room: Dictionary = world.rooms_by_id[foe.room_id]
@@ -295,5 +326,5 @@ func _spell_trace(from: Vector3, to: Vector3) -> void:
 func report(message: String) -> void:
 	reported.emit(message)
 
-func hurt(dead: bool) -> void:
-	player_hurt.emit(dead)
+func hurt(dead: bool, bearing := 0.0, strength := 1.0, blocked := false) -> void:
+	player_hurt.emit(dead, bearing, strength, blocked)

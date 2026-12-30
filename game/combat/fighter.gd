@@ -12,6 +12,8 @@ const ATTACKS := {
 const MAX_HEALTH := 100.0
 const MAX_FLASKS := 2
 const PARRY_WINDOW := 0.19
+const REEL_TIME := 0.46
+const SWING_LEAD := 0.115
 
 var arena: Node3D
 var explorer: CharacterBody3D
@@ -34,6 +36,12 @@ var swing_duration := 0.0
 var swing_clock := 0.0
 var sleeve: Node3D
 var blade_mount: Node3D
+var bite_time := 0.0
+var bite_lag := 0.0
+var reel_clock := 1.0
+var reel_from := Transform3D.IDENTITY
+var reel_power := 0.0
+var shield_shock := 0.0
 
 func _ready() -> void:
 	blade_mount = Models.pivot(explorer.camera, Vector3.ZERO)
@@ -89,38 +97,66 @@ func guard_started(active: bool) -> void:
 		parry = PARRY_WINDOW
 		parry_delay = 0.57
 
+# The blade catches for a moment on contact, then makes up the lost time.
+# Only the drawn pose lags. Recovery and the next attack are unaffected.
+func bite(heavy: bool) -> void:
+	bite_time = 0.10 if heavy else 0.06
+	explorer.jolt(Vector3(-0.75, 0.55, 0.9) if heavy else Vector3(-0.32, 0.30, 0.45))
+
 func receive(amount: float, source_position: Vector3, creature: Node3D = null) -> void:
 	if health <= 0.0 or hurt_cooldown > 0.0:
 		return
 	if dodge_time > 0.08:
-		arena.report("Evaded")
 		return
 	var offset: Vector3 = explorer.global_position.direction_to(source_position)
 	var facing: Vector3 = -explorer.global_basis.z
+	var bearing := atan2(offset.dot(explorer.global_basis.x), offset.dot(facing))
+	var push := Vector3(-offset.x, 0, -offset.z).normalized()
+	var blocked := false
 	if explorer.guarding and creature and facing.dot(offset) >= 0.30 and windup == 0.0 and dodge_time == 0.0:
 		if parry > 0.0 and explorer.spend_stamina(7.0):
 			creature.stagger(0.96)
 			hurt_cooldown = 0.16
 			parry = 0.0
-			arena.sound.play_effect("parry")
-			arena.report("Perfect guard")
+			shield_shock = -1.0
+			creature.rebound(-push * 2.6)
+			explorer.jolt(Vector3(0.45, 0, 0))
+			arena.sound.play_effect("parry", null, -5.0)
+			arena.impact.strike(_shield_face(), -push, "steel", true)
 			return
 		if explorer.spend_stamina(amount * 0.78):
 			amount *= 0.23
-			arena.sound.play_effect("guard")
-			arena.report("Blocked")
+			blocked = true
+			shield_shock = 1.0
+			arena.sound.play_effect("guard", null, -6.0, randf_range(0.94, 1.06))
+			arena.impact.strike(_shield_face(), -push, "steel", false)
 		else:
 			explorer.set_guard(false)
 			arena.report("Guard broken")
 	health = maxf(0.0, health - amount)
 	hurt_cooldown = 0.36
+	var strength := clampf(amount / 30.0, 0.3, 1.0)
 	if action == "heal" or amount > 13.0:
 		action = ""
 		windup = 0.0
 		swing_clock = 0.0
+		bite_lag = 0.0
 		recovery = maxf(recovery, 0.24)
-	arena.sound.play_effect("hurt")
-	arena.hurt(health == 0.0)
+		# Knock the sword aside from wherever the swing had reached.
+		reel_from = blade.transform
+		reel_clock = 0.0
+		reel_power = strength
+	var side := sin(bearing)
+	if blocked:
+		explorer.jolt(Vector3(0.7, 0, -0.5 * side))
+	else:
+		explorer.jolt(Vector3(1.9 * cos(bearing), 1.5 * side, 2.6 * (side if absf(side) > 0.3 else 0.55)) * strength)
+		arena.sound.play_effect("hurt", null, -4.0, randf_range(0.94, 1.05))
+	explorer.velocity += push * (1.4 if blocked else 3.6 * strength)
+	arena.hurt(health == 0.0, bearing, strength, blocked)
+
+func _shield_face() -> Vector3:
+	return explorer.camera.to_global(Vector3(-0.26, -0.20, -0.85))
 
 func rest() -> void:
 	health = MAX_HEALTH
@@ -137,13 +173,21 @@ func _physics_process(delta: float) -> void:
 	if dodge_time == 0.0:
 		explorer.burst = Vector3.ZERO
 	if windup > 0.0:
+		var before := windup
 		windup = maxf(0.0, windup - delta)
+		# The air moves ahead of the edge, so the rush peaks as the blow lands.
+		if action in ["light", "heavy"] and before > SWING_LEAD and windup <= SWING_LEAD:
+			arena.player_effect("swing")
 		if windup == 0.0:
 			_release()
 	var guarding: bool = explorer.guarding and windup == 0.0 and dodge_time == 0.0
 	blade.visible = not arena.state.progress.equipped.is_empty()
 	shield.visible = guarding
-	shield.position.y = -0.39 if guarding else -0.68
+	shield_shock = move_toward(shield_shock, 0.0, delta * 4.5)
+	# A block drives the shield back. A perfect guard punches it forward.
+	shield.position = Vector3(-0.48, -0.39 if guarding else -0.68, -0.62) + Vector3(
+		0.05 * absf(shield_shock), 0.10 * maxf(0.0, -shield_shock) - 0.07 * maxf(0.0, shield_shock), 0.17 * shield_shock)
+	shield.rotation = Vector3(0.30, 0, 0.24) * shield_shock
 	_pose_blade(delta, guarding)
 
 func _pose_blade(delta: float, guarding: bool) -> void:
@@ -151,12 +195,23 @@ func _pose_blade(delta: float, guarding: bool) -> void:
 	var pose := rest
 	if swing_clock > 0.0:
 		swing_clock = maxf(0.0, swing_clock - delta)
-		var elapsed := swing_duration - swing_clock
+		if bite_time > 0.0:
+			bite_time -= delta
+			bite_lag += delta * 0.92
+		else:
+			bite_lag = move_toward(bite_lag, 0.0, delta * 0.55)
+		var elapsed := maxf(0.0, swing_duration - swing_clock - bite_lag)
 		var impact: float = ATTACKS[swing_kind].windup
 		if thrusting:
 			pose = Motion.thrust(rest, elapsed, impact, swing_duration)
 		else:
 			pose = Motion.slash(rest, elapsed, impact, swing_duration, swing_kind == "heavy")
+	else:
+		bite_lag = 0.0
+	if reel_clock < REEL_TIME:
+		reel_clock += delta
+		if swing_clock == 0.0:
+			pose = Motion.reel(rest, reel_from, reel_clock / REEL_TIME, reel_power)
 	if guarding or dodge_time > 0.0:
 		pose.origin.y -= 0.24
 	blade.transform = pose
@@ -199,6 +254,4 @@ func _release() -> void:
 	if move == "spell":
 		charges -= 1
 		arena.player_effect("cast")
-	else:
-		arena.player_effect("swing")
 	arena.player_hit(move, attack)

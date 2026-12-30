@@ -3,7 +3,9 @@ extends Control
 signal command(action: String)
 
 const Journal = preload("res://game/progression/journal.gd")
+const Looks = preload("res://game/presentation/looks.gd")
 const Map = preload("res://game/ui/automap.gd")
+const HurtMark = preload("res://game/ui/hurt_mark.gd")
 
 const INK := Color("#151418")
 const PAPER := Color("#ebe1cb")
@@ -25,8 +27,7 @@ var enemy_bar: ProgressBar
 var enemy_label: Label
 var attack_warning: Label
 var supplies: Label
-var damage_flash: Panel
-var flash_tween: Tween
+var hurt_mark: HurtMark
 var touch_buttons: Dictionary = {}
 var touch_visible := false
 var preferred_scale := 1.0
@@ -44,6 +45,8 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = _create_theme()
+	hurt_mark = HurtMark.new()
+	add_child(hurt_mark)
 	safe = Control.new()
 	safe.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(safe)
@@ -59,6 +62,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 		overlay = null
 		menu_error = null
 	hud.visible = page.is_empty()
+	hurt_mark.visible = hud.visible
 	if page.is_empty():
 		notice.text = ""
 		return
@@ -66,7 +70,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	default_focus = null
 	setting_buttons.clear()
 	overlay = ColorRect.new()
-	overlay.color = Color("#0e0d1122") if page == "title" else Color("#0e0d11c7")
+	# Leave the scene visible beside the graphics card so each look can be judged.
+	overlay.color = Color("#0e0d1122") if page in ["title", "graphics"] else Color("#0e0d11c7")
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
@@ -84,11 +89,11 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
 	center.size_flags_vertical = SIZE_EXPAND_FILL
-	if page == "title":
+	if page in ["title", "graphics"]:
 		center.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	scroll.add_child(center)
 	var card := PanelContainer.new()
-	card.custom_minimum_size.x = minf(670 if page == "map" else 510, size.x - 85)
+	card.custom_minimum_size.x = minf(670 if page == "map" else (390 if page == "graphics" else 510), size.x - 85)
 	card.add_theme_stylebox_override("panel", _style(Color("#19171e"), Color("#725a44"), 18))
 	center.add_child(card)
 	menu_box = VBoxContainer.new()
@@ -155,7 +160,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_progress_page(page, run)
 		"settings":
 			_heading("Settings", 35)
-			_setting("height")
+			_button("Graphics", "graphics")
 			_setting("frame_limit")
 			_setting("sensitivity")
 			_setting("sway")
@@ -167,10 +172,17 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_button("Credits and licenses", "credits")
 			_button("Back", "back")
 			update_settings(prefs)
+		"graphics":
+			_heading("Graphics", 35)
+			for key in ["height", "style", "art", "render", "blend"]:
+				_setting(key)
+			_button("Restore the Keep look", "setting_look_reset")
+			_button("Back", "back")
+			update_settings(prefs)
 		"credits":
 			_heading("The Endless Keep", 35)
 			_caption("Build " + ProjectSettings.get_setting("application/config/version"))
-			_caption("An original game by narmanb. Castle, creatures, painted materials and sounds created for The Endless Keep. Visual reference · The Unwritten Path.")
+			_caption("An original game by narmanb. Castle, creatures, painted materials and sounds created for The Endless Keep. Optional graphics styles and effects adapted from The Unwritten Path by narmanb.")
 			_button("Back", "back")
 			_heading("Godot Engine", 25)
 			_caption(Engine.get_license_text())
@@ -300,15 +312,25 @@ func show_error(text: String) -> void:
 func update_settings(prefs: Dictionary) -> void:
 	if setting_buttons.is_empty():
 		return
-	setting_buttons.height.text = "World resolution   •   " + ("Native" if prefs.height == 0 else "%dp" % prefs.height)
+	if setting_buttons.has("height"):
+		_describe_look(prefs)
+		return
 	setting_buttons.frame_limit.text = "Frame limit   •   " + ("Display default" if prefs.frame_limit == 0 else "%d FPS" % prefs.frame_limit)
 	setting_buttons.sensitivity.text = "Look sensitivity   •   %d%%" % roundi(prefs.sensitivity * 100.0)
-	setting_buttons.sway.text = "Camera sway   •   " + _on_off(prefs.sway)
+	setting_buttons.sway.text = "Camera sway and hit shake   •   " + _on_off(prefs.sway)
 	setting_buttons.interface_scale.text = "Interface scale   •   %d%%" % roundi(prefs.interface_scale * 100.0)
 	setting_buttons.silence_audio.text = "Keep action sounds during Silence   •   " + _on_off(prefs.silence_audio)
 	if setting_buttons.has("touch"):
 		setting_buttons.touch.text = "Touch controls   •   " + _on_off(prefs.touch)
 		setting_buttons.fullscreen.text = "Fullscreen   •   " + _on_off(prefs.fullscreen)
+
+func _describe_look(prefs: Dictionary) -> void:
+	setting_buttons.height.text = "Resolution   •   " + ("Native" if prefs.height == 0 else "%dp" % prefs.height)
+	setting_buttons.style.text = "Style   •   " + Looks.STYLES[prefs.style]
+	setting_buttons.art.text = "Art   •   " + Looks.ARTS[prefs.art]
+	setting_buttons.render.text = "Render   •   " + Looks.RENDERS[prefs.render]
+	setting_buttons.blend.text = "Paint blend   •   %d%%" % roundi(prefs.blend * 100.0)
+	setting_buttons.blend.disabled = not prefs.render.begins_with("paint")
 
 func update_hud(room: String, stamina: float, items: Array, target_caption: String) -> void:
 	room_label.text = room
@@ -425,16 +447,6 @@ func _build_hud() -> void:
 	attack_warning.offset_left = -176
 	attack_warning.offset_right = 176
 	attack_warning.modulate = Color("#ffbf80")
-	damage_flash = Panel.new()
-	damage_flash.mouse_filter = MOUSE_FILTER_IGNORE
-	var vignette := StyleBoxFlat.new()
-	vignette.bg_color = Color(0.31, 0.05, 0.065, 0.11)
-	vignette.border_color = Color(0.74, 0.19, 0.16, 0.46)
-	vignette.set_border_width_all(5)
-	damage_flash.add_theme_stylebox_override("panel", vignette)
-	hud.add_child(damage_flash)
-	damage_flash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	damage_flash.modulate.a = 0.0
 
 	for entry in [["move", "MOVE"], ["interact", "ACT"], ["attack", "STRIKE"], ["guard", "GUARD"], ["pause", "PAUSE"], ["map", "MAP"], ["dodge", "DODGE"], ["spell", "BOLT"], ["heal", "HEAL"], ["silence", "HUSH"]]:
 		var label := Label.new()
@@ -470,13 +482,6 @@ func update_combat(health: float, flasks: int, charges: int, threat: String, rem
 	enemy_label.text = threat
 	enemy_bar.visible = not threat.is_empty()
 	enemy_bar.value = remaining
-
-func flash_damage() -> void:
-	if flash_tween:
-		flash_tween.kill()
-	damage_flash.modulate.a = 1.0
-	flash_tween = create_tween()
-	flash_tween.tween_property(damage_flash, "modulate:a", 0.0, 0.34)
 
 func _layout() -> void:
 	if not is_instance_valid(hud):

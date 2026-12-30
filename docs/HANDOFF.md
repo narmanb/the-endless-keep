@@ -56,3 +56,13 @@ Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` to check fr
 Android version code 6. The previous sleeve stretched from a fixed elbow to the sword grip. The new camera-space elbow calculation holds the forearm at 35 cm and lets the elbow bend. At contact, the hand stays 14 cm closer during a light slash and 16 cm closer during a heavy slash or a thrust. Carry, blade length, hit range and timing are unchanged.
 
 The first-passage test now samples 61 poses per attack variant and checks forearm length, wrist attachment, maximum forward extension and elbow framing. It passed along with the 96 combat checks. Godot captures compare both builds with the same inputs. Check the appearance on Android, especially the transition back from a running thrust.
+
+## 0.9.1-test5 · impact and graphics options
+
+Android version code 7. The owner accepted the test4 arm and asked for hits that can be seen and felt on both sides, no hit text, and the graphics options from The Unwritten Path. [Combat](COMBAT.md#impact) describes the reactions. The messages for hits, blocks, perfect guards, evasions and ordinary defeats are gone. "Strike incoming" above the enemy remains. Swing, hit, hurt and fall sounds are new and still synthesized in `foley.gd`. Base damage, reach, stamina costs and attack timing are unchanged. Knockback is new, so spacing after a heavy blow or thrust will feel different.
+
+Settings → Graphics cycles resolution (144p to 1080p and Native), Style, Art, Render and Paint blend, with the live scene beside the menu. **Restore the Keep look** returns to the default, which is pixel-identical to test4 in the four rooms compared. As in the original, a multisampled Render replaces the Soft Painted, Dreamy, Brushwork and Near 72p effects. `game/presentation/looks.gd` holds the lists and [asset provenance](ASSET_PROVENANCE.md#adapted-from-the-unwritten-path) the sources.
+
+Left out: Calm Distance and the Ground modes only affect outdoor distances, and FX Check and Flat are diagnostics. Voxel Paint, ASCII World, Living Painting and the paper, glass, woodblock and ink styles are separate renderers tied to the valley, most of them not in Godot.
+
+Run `godot --headless --fixed-fps 60 tests/impact.tscn -- --seed=314159` for reactions and `godot --fixed-fps 60 --script tests/looks.gd` on a display for graphics. Pass `--capture` to the first on a display to write frames. 4x renders and Van Gogh are the heaviest options. Nothing here has been measured on a phone.

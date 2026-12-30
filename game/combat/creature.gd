@@ -3,6 +3,7 @@ extends CharacterBody3D
 const Models = preload("res://game/art/combat_models.gd")
 const Encounters = preload("res://game/combat/encounters.gd")
 const LAYER := 4
+const DEATH_TIME := 0.86
 
 var arena: Node3D
 var id: String
@@ -22,7 +23,13 @@ var patrol_time := 0.0
 var stride_time := 0.0
 var pose_time := 0.0
 var last_seen := 0.0
-var hurt_flash := 0.0
+var flash := 0.0
+var freeze := 0.0
+var flinch := 0.0
+var flinch_clock := 1.0
+var flinch_away := Vector3.BACK
+var shove := Vector3.ZERO
+var skin: ShaderMaterial
 var alert: MeshInstance3D
 var tell_material: StandardMaterial3D
 
@@ -43,6 +50,11 @@ func _ready() -> void:
 	body_shape.position.y = shell.height / 2
 	add_child(body_shape)
 	model = Models.creature(self, type, stats.size)
+	# Each creature needs its own copy so only the one that was struck lights up.
+	skin = Models.outfit.duplicate()
+	for part: MeshInstance3D in model.body.find_children("*", "MeshInstance3D", true, false):
+		if part.material_override == Models.outfit:
+			part.material_override = skin
 	var tell := TorusMesh.new()
 	tell.inner_radius = stats.reach - 0.055
 	tell.outer_radius = stats.reach
@@ -62,17 +74,23 @@ func _ready() -> void:
 func point() -> Vector3:
 	return global_position + Vector3.UP * stats.size * (1.0 if type == "scavenger" else 1.23)
 
-func damage(amount: float, interrupt: bool) -> void:
+# Steel rings while the armor is turning the blow. Openings sound and look different.
+func armored() -> bool:
+	return stats.armor < 0.9 and behavior not in ["recover", "stagger"] and not (
+		type == "censor" and arena.state.items.has("index_seal"))
+
+# `away` is the direction of the blow. Its length sets the shove in metres per second.
+func damage(amount: float, interrupt: bool, away := Vector3.ZERO) -> void:
 	if behavior == "dead":
 		return
 	var modifier: float = stats.armor if behavior != "recover" and behavior != "stagger" else 1.0
 	if type == "censor" and arena.state.items.has("index_seal"):
 		modifier = 1.0
 	health = maxf(0.0, health - amount * modifier)
-	hurt_flash = 0.14
+	_react(amount, away)
 	if health <= 0.0:
 		behavior = "dead"
-		timer = 0.42
+		timer = DEATH_TIME
 		set_deferred("collision_layer", 0)
 		set_deferred("collision_mask", 0)
 		arena.defeated(self)
@@ -82,6 +100,27 @@ func damage(amount: float, interrupt: bool) -> void:
 		behavior = "pursue"
 	if behavior != "windup":
 		alert.hide()
+	else:
+		# It is braced to strike. The blow marks it but does not move it.
+		shove = Vector3.ZERO
+
+func _react(amount: float, away: Vector3) -> void:
+	var big := amount >= 50.0
+	flash = 1.0
+	freeze = 0.11 if big else 0.065
+	flinch = 0.46 if big else 0.27
+	if type == "keeper":
+		flinch *= 0.55
+	flinch_clock = 0.0
+	away.y = 0.0
+	if away.length_squared() > 0.01:
+		flinch_away = away.normalized()
+		shove = away * (0.35 if type == "keeper" else 1.0)
+
+# Turned aside by a perfect guard.
+func rebound(away: Vector3) -> void:
+	_react(0.0, away)
+	flash = 0.45
 
 func stagger(duration: float) -> void:
 	if behavior == "dead":
@@ -100,10 +139,14 @@ func hears(point_of_noise: Vector3, reach: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	timer = maxf(0.0, timer - delta)
-	hurt_flash = maxf(0.0, hurt_flash - delta)
+	flash = maxf(0.0, flash - delta * 7.5)
+	skin.set_shader_parameter("flash", ceilf(flash * 4.0) / 4.0 * 0.7)
+	freeze = maxf(0.0, freeze - delta)
+	flinch_clock += delta
 	if behavior == "dead":
-		model.body.rotation.z = lerpf(model.body.rotation.z, 1.48, 0.17)
+		_collapse()
 		if timer == 0.0:
+			arena.impact.collapse(global_position + Vector3.UP * 0.25, type == "keeper")
 			queue_free()
 		return
 
@@ -170,8 +213,12 @@ func _physics_process(delta: float) -> void:
 					var offset: Vector3 = arena.patrol_offset(room_id, patrol_time)
 					intent = _toward(anchor + offset, stats.speed * 0.47)
 
-	velocity.x = intent.x
-	velocity.z = intent.z
+	if shove != Vector3.ZERO:
+		shove *= exp(-9.0 * delta)
+		if shove.length() < 0.12 or not arena.inside_room(self, global_position + shove * delta):
+			shove = Vector3.ZERO
+	velocity.x = intent.x + shove.x
+	velocity.z = intent.z + shove.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
 	move_and_slide()
 	if intent.length_squared() > 0.05:
@@ -204,7 +251,30 @@ func _enraged() -> bool:
 func _strike_arc() -> float:
 	return 0.0 if type == "keeper" else 0.36
 
+# Snap away from the blow, then settle. The tilt pivots at the feet.
+func _tilt(angle: float) -> void:
+	var local := flinch_away * global_basis.orthonormalized()
+	model.body.quaternion = Quaternion(Vector3.UP.cross(local).normalized(), angle)
+
+func _collapse() -> void:
+	var t := 1.0 - timer / DEATH_TIME
+	# Reel on the last blow, then drop with gathering speed and land flat.
+	var fall := clampf((t - 0.10) / 0.52, 0.0, 1.0)
+	_tilt(flinch * smoothstep(0.0, 0.10, t) + (1.50 - flinch) * fall * fall)
+	model.body.position.y = 0.09 * fall
+	model.head.rotation.x = 0.5 * fall
+	model.arms[0].rotation.x = -1.1 * fall
+	model.arms[1].rotation.x = -0.8 * fall
+
 func _animate(delta: float) -> void:
+	if freeze > 0.0:
+		# Hold the frame of contact and shudder in place.
+		model.body.position.x = 0.024 * (1.0 if int(freeze * 60.0) % 4 < 2 else -1.0)
+		_tilt(flinch * minf(1.0, flinch_clock / 0.034))
+		return
+	model.body.position.x = 0.0
+	var recoil := flinch * (1.0 - smoothstep(0.07, 0.46, flinch_clock))
+	_tilt(recoil)
 	pose_time += delta
 	var breath := sin(floorf(pose_time * 12.0) * 0.22)
 	var movement := Vector2(velocity.x, velocity.z).length()
@@ -227,8 +297,10 @@ func _animate(delta: float) -> void:
 		twist = -0.42 * remaining
 		reach = 0.93 * remaining
 		lean = 0.27 * timer / float(stats.recovery)
-	elif behavior == "stagger" or hurt_flash > 0.0:
-		lean = -0.31
+	elif behavior == "stagger":
+		# Knees go, weapon drops. This is the opening.
+		lean = -0.34 * minf(1.0, timer / 0.22)
+		pose = -0.45 * minf(1.0, timer / 0.22)
 	model.legs[0].rotation.x = swing
 	model.legs[1].rotation.x = -swing
 	model.arms[0].rotation.x = swing * 0.68 if behavior != "windup" else pose * 0.24
@@ -236,8 +308,8 @@ func _animate(delta: float) -> void:
 	if model.weapon:
 		model.weapon.rotation.x = -PI / 2 - reach
 	model.head.rotation.y = -twist * 0.66
-	model.head.rotation.x = -lean * 0.48 + breath * 0.036
-	model.torso.rotation.y = twist
+	model.head.rotation.x = -lean * 0.48 + breath * 0.036 + recoil * 1.3
+	model.torso.rotation.y = twist + recoil * 0.9
 	model.arms[1].rotation.x = pose
 	model.torso.rotation.x = lean
 	model.torso.position.y = model.height + absf(swing) * 0.07 + breath * 0.017

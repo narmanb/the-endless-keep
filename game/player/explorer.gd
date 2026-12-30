@@ -20,6 +20,8 @@ var stride := 0.0
 var winded := false
 var burst := Vector3.ZERO
 var stamina_delay := 0.0
+var kick := Vector3.ZERO
+var kick_speed := Vector3.ZERO
 
 func _ready() -> void:
 	floor_snap_length = 0.2
@@ -52,6 +54,8 @@ func place(spawn: Transform3D) -> void:
 	head.rotation = Vector3.ZERO
 	camera.position = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
+	kick = Vector3.ZERO
+	kick_speed = Vector3.ZERO
 	velocity = Vector3.ZERO
 	restore_stamina()
 	clear_intent()
@@ -87,6 +91,19 @@ func _physics_process(delta: float) -> void:
 	var sway := Vector3(sin(stride) * 0.025, cos(stride * 2.0) * 0.022, 0.0)
 	sway *= minf(planar_speed / WALK_SPEED, 1.0) if sway_enabled and is_on_floor() else 0.0
 	camera.position = camera.position.lerp(sway, 1.0 - exp(-14.0 * delta))
+	# A damped spring returns the view to rest. Aim uses the head, which never moves.
+	if kick != Vector3.ZERO or kick_speed != Vector3.ZERO:
+		kick_speed += (-kick * 420.0 - kick_speed * 27.0) * delta
+		kick += kick_speed * delta
+		if kick.length_squared() + kick_speed.length_squared() * 0.001 < 0.0000002:
+			kick = Vector3.ZERO
+			kick_speed = Vector3.ZERO
+		camera.rotation = kick
+
+# Impulse in radians per second: x tips the view up, y turns it left, z rolls it.
+func jolt(impulse: Vector3) -> void:
+	if sway_enabled:
+		kick_speed += impulse
 
 func target() -> Node3D:
 	aim.force_raycast_update()

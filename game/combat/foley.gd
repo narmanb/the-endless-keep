@@ -4,11 +4,8 @@ extends Node
 # No recording or music is included.
 const RATE := 22050
 const EFFECTS := {
-	"swing": [0.19, 0.58, 0.05, 0.0],
-	"hit": [0.20, 0.48, 0.45, 96.0],
 	"guard": [0.24, 0.36, 0.31, 625.0],
 	"parry": [0.37, 0.26, 0.40, 1127.0],
-	"hurt": [0.23, 0.16, 0.48, 72.0],
 	"tell": [0.28, 0.31, 0.36, 173.0],
 	"cast": [0.48, 0.15, 0.37, 419.0],
 	"heal": [0.41, 0.04, 0.38, 697.0],
@@ -22,6 +19,17 @@ const EFFECTS := {
 	"bell_2": [2.6, 0.04, 0.54, 216.0],
 	"bell_3": [2.4, 0.04, 0.54, 305.0],
 }
+# Blows are layered: a falling body tone, a burst of grit and ringing metal.
+# Fields: seconds, tone start, tone end, tone level, tone decay, grit level,
+# grit decay, grit brightness, ring level, ring decay.
+const BLOWS := {
+	"cut": [0.34, 176.0, 52.0, 0.74, 15.0, 0.66, 30.0, 0.42, 0.0, 1.0],
+	"clang": [0.62, 150.0, 60.0, 0.50, 20.0, 0.46, 46.0, 0.80, 0.34, 8.5],
+	"thud": [0.40, 98.0, 34.0, 0.92, 10.0, 0.30, 22.0, 0.12, 0.0, 1.0],
+	"hurt": [0.38, 122.0, 41.0, 0.86, 11.5, 0.54, 24.0, 0.20, 0.0, 1.0],
+	"fall": [0.72, 88.0, 31.0, 0.72, 7.5, 0.40, 9.0, 0.22, 0.07, 11.0],
+}
+const PLATE_MODES := [[523.0, 1.0], [1174.0, 0.72], [1893.0, 0.50], [2741.0, 0.34], [4087.0, 0.18]]
 static var bank := {}
 var draft: AudioStreamPlayer
 var interval := 1.0
@@ -86,7 +94,57 @@ func play_effect(id: String, world_position: Variant = null, level := -10.0, pit
 	voice.finished.connect(voice.queue_free)
 	voice.play()
 
+static func _blow(id: String) -> AudioStreamWAV:
+	var v: Array = BLOWS[id]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id.hash()
+	var length := int(v[0] * RATE)
+	var samples := PackedByteArray()
+	samples.resize(length * 2)
+	var phase := 0.0
+	var grit := 0.0
+	for i in length:
+		var t := float(i) / RATE
+		var fade := minf(1.0, float(length - i) / (RATE * 0.03))
+		phase += TAU * (v[2] + (v[1] - v[2]) * exp(-26.0 * t)) / RATE
+		grit = lerpf(grit, rng.randf_range(-1.0, 1.0), v[7])
+		# Body falls rattle a second and third time as the armor settles.
+		var bounce := exp(-v[6] * t)
+		if id == "fall":
+			for beat: float in [0.17, 0.30]:
+				if t > beat:
+					bounce += 0.55 * exp(-34.0 * (t - beat))
+		var value: float = sin(phase) * v[3] * exp(-v[4] * t) + grit * v[5] * bounce / sqrt(v[7])
+		for mode: Array in PLATE_MODES:
+			value += v[8] * mode[1] * sin(TAU * mode[0] * t) * exp(-v[9] * t * (1.0 + mode[0] / 2600.0))
+		# Soft saturation keeps the attack dense without harsh clipping.
+		samples.encode_s16(i * 2, int(tanh(value * 1.35) * minf(1.0, t * 900.0) * fade * 30000.0))
+	return _pcm(samples, RATE)
+
+# Air around a long blade: band-passed noise that rises and falls with the cut.
+static func _swing() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4177
+	var length := int(0.30 * RATE)
+	var samples := PackedByteArray()
+	samples.resize(length * 2)
+	var low := 0.0
+	var band := 0.0
+	for i in length:
+		var t := float(i) / length
+		var peak := exp(-pow((t - 0.36) / 0.19, 2.0))
+		var cutoff := 0.10 + 0.30 * peak
+		var high := rng.randf_range(-1.0, 1.0) - low - band * 0.55
+		band += cutoff * high
+		low += cutoff * band
+		samples.encode_s16(i * 2, int(clampf(band * peak * 0.62, -1.0, 1.0) * minf(1.0, (1.0 - t) * 12.0) * 32000.0))
+	return _pcm(samples, RATE)
+
 static func _effect(id: String) -> AudioStreamWAV:
+	if BLOWS.has(id):
+		return _blow(id)
+	if id == "swing":
+		return _swing()
 	var values: Array = EFFECTS[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id.hash()

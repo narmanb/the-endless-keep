@@ -74,3 +74,12 @@ static func thrust(rest: Transform3D, time: float, impact: float, duration: floa
 	if retract < 0.5:
 		return extended.interpolate_with(ready, smoothstep(0, 0.5, retract))
 	return ready.interpolate_with(rest, smoothstep(0.5, 1.0, retract))
+
+# Struck mid-swing. The sword is batted down and out, then gathered back in.
+static func reel(rest: Transform3D, from: Transform3D, t: float, power: float) -> Transform3D:
+	var turn := Basis(Vector3.BACK, -0.62 * power) * Basis(Vector3.RIGHT, 0.34 * power)
+	var thrown := Transform3D(turn * from.basis, from.origin.lerp(rest.origin, 0.45)
+		+ Vector3(0.10, -0.17, 0.05) * power)
+	if t < 0.22:
+		return from.interpolate_with(thrown, 1.0 - pow(1.0 - t / 0.22, 2.0))
+	return thrown.interpolate_with(rest, smoothstep(0.22, 1.0, t))

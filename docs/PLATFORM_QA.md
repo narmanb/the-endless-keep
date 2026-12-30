@@ -28,3 +28,5 @@ The script imports assets, writes the signed debug APK and exports Windows to `b
 On each device, save at Last Hearth, enter the Barracks, fight the Warden, visit the flooded nave and open the Passage vault. Change resolution and frame limit during play. Background the game while holding movement, resume, then close and relaunch to check Continue. Repeat a full route in airplane mode on Android. Listen for enemy warnings and check that the Silence accessibility option restores player sound cues. Record the device model, OS, settings, frame pacing in each room, any startup errors and whether controls or HUD cross the safe area.
 
 The 30 FPS cap limits rendering. It does not change the fixed simulation rate or guarantee hitting the cap. The game still defaults to 180p and uses the display’s existing frame behavior until a limit is selected.
+
+The Godot 4.7.2 non-Gradle exporter rewrote both Android provider authorities to the same package-specific authority. The APK passed signature, ZIP and alignment checks. During the first device install, check the package manager and launch logs for provider errors.

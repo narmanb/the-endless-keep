@@ -109,3 +109,19 @@ The blue stripes stand out from the ordinary nave stone at 180p. The vault floor
 | 180p | 360p |
 | --- | --- |
 | ![Chorister’s Vault at 180p](captures/choir-vault180.png) | ![Chorister’s Vault at 360p](captures/choir-vault360.png) |
+
+## Release candidate review
+
+The reference castle and path use bright, tightly packed strokes on open ground. The Barracks use the same 320 × 180 frame at 16∶9, with broader blocks of cool mortar around warm highlights. The new title view puts the brazier, broken sun and gate beside the menu. The first-person blade returns when play starts. The atlas, fog, light budget and world resolution are unchanged.
+
+| Title | First steps | Warden windup |
+| --- | --- | --- |
+| ![Gate and moon beside the menu](captures/expedition-title.png) | ![Opening touch hints above stamina](captures/expedition-hearth.png) | ![Warden attack cue and simultaneous hit feedback](captures/expedition-keeper.png) |
+
+These 1152 × 648 frames show the independent HUD at 125% scale with touch enabled. A three-line notice used to run behind DODGE and off the screen. It now wraps upward and leaves space for stamina and touch controls. At close range the Warden's crown can leave the frame. His raised weapon, floor ring and a warning below the health bar remain visible when a heavy strike lands during his windup.
+
+To recapture on a graphics display, run the following from the project root. The test advances the live physics simulation and draws selected frames to `user://expedition-*.png`. It does not measure frame rate.
+
+```sh
+godot --fixed-fps 60 --disable-render-loop tests/expedition.tscn -- --seed=180013 --capture-route
+```

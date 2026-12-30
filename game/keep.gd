@@ -39,6 +39,7 @@ var pending_recovery := {}
 var recovery_saved := false
 var current_room := ""
 var map_origin := ""
+var fresh_title_world := true
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -90,6 +91,14 @@ func _show_page(next: String) -> void:
 	_clear_touch()
 	if is_instance_valid(player):
 		player.clear_intent()
+	if page == "title":
+		# Frame the gate beside the title and keep the first-person weapon out of view.
+		player.camera.hide()
+		player.camera.global_transform = Transform3D(Basis.from_euler(Vector3(0.235, 0.63, 0)), Vector3(0, 1.58, 1.0))
+	elif page.is_empty() and fresh_title_world:
+		player.camera.transform = Transform3D.IDENTITY
+		player.camera.show()
+		fresh_title_world = false
 	get_tree().paused = not page.is_empty()
 	view.suspend_rendering(get_tree().paused)
 	var capture := page.is_empty() and not OS.has_feature("mobile")
@@ -98,7 +107,8 @@ func _show_page(next: String) -> void:
 	if not Input.is_action_pressed("guard"):
 		pointer_guard_ready = true
 	var can_continue := page in ["title", "fallen"] and not store.read().is_empty()
-	ui.show_menu(page, can_continue, int(state.seed) if page != "title" else _starting_seed(), preferences, state)
+	var menu_seed := _starting_seed() if page in ["title", "confirm_new"] else int(state.seed)
+	ui.show_menu(page, can_continue, menu_seed, preferences, state)
 	if page == "map":
 		ui.map_heading.text = world.rooms_by_id[current_room].region
 		ui.map_location.text = "Last visited · " + world.rooms_by_id[current_room].name
@@ -126,6 +136,16 @@ func _command(action: String) -> void:
 				_start_new()
 			else:
 				_show_page("confirm_new")
+		"reroll":
+			if page == "confirm_new":
+				var candidate := randi_range(1, Store.MAX_SEED)
+				var previous: Dictionary = store.read().get("layout", state.layout)
+				for attempt in 32:
+					if Expedition.generate(candidate) != previous:
+						_start_new(candidate)
+						return
+					candidate = wrapi(candidate + 1, 1, Store.MAX_SEED)
+				ui.show_error("Could not find another route. Try again.")
 		"start":
 			_start_new()
 		"resume":
@@ -136,6 +156,8 @@ func _command(action: String) -> void:
 		"controls":
 			controls_origin = page
 			_show_page("controls")
+		"credits":
+			_show_page("credits")
 		"settings":
 			settings_origin = page
 			_show_page("settings")
@@ -151,14 +173,19 @@ func _command(action: String) -> void:
 			elif action.begins_with("setting_"):
 				_adjust_setting(action.trim_prefix("setting_"))
 
-func _start_new() -> void:
-	var initial := Store.new_run(_starting_seed())
+func _start_new(seed_value: int = _starting_seed()) -> void:
+	var initial := Store.new_run(seed_value)
 	if store.write(initial) != OK:
 		ui.show_error("Could not create the starting checkpoint. Check available storage.")
 		return
-	_build_run(initial)
+	# The first title has a pristine, paused run already built at the selected seed.
+	if not fresh_title_world or state != initial:
+		_build_run(initial)
 	_show_page("")
-	_notice("Raise the gate to enter the Barracks. " + Journal.DEATH_RULE, 11.0)
+	if ui.touch_visible:
+		_notice("Left side moves. Right side looks.\nAim at the gate and tap ACT.", 9.0)
+	else:
+		_notice("Aim at the gate and press %s to enter the Barracks." % ("A" if ui.using_pad else "E"), 9.0)
 
 func _back() -> void:
 	match page:
@@ -166,6 +193,8 @@ func _back() -> void:
 			_show_page("pause")
 		"pause":
 			_show_page("")
+		"credits":
+			_show_page("settings")
 		"settings":
 			_show_page(settings_origin)
 		"controls":
@@ -284,8 +313,11 @@ func _process(delta: float) -> void:
 	if is_instance_valid(combat):
 		var enemy := combat.tracked
 		var focus := is_instance_valid(enemy) and enemy.room_id == combat.room_id
+		var warning := ""
+		if focus and enemy.behavior == "windup":
+			warning = "Bell toll incoming" if enemy.type == "watcher" else "Strike incoming"
 		ui.update_combat(combat.fighter.health, combat.fighter.flasks, combat.fighter.charges,
-			enemy.stats.name if focus else "", enemy.health / float(enemy.stats.health) if focus else 0.0)
+			enemy.stats.name if focus else "", enemy.health / float(enemy.stats.health) if focus else 0.0, warning)
 		ui.update_silence(state.items.has(Expedition.SILENCE), combat.silence_remaining, combat.silence_cooldown, combat.fighter.charges)
 	else:
 		ui.update_silence(false, 0.0, 0.0, 0)

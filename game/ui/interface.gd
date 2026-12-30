@@ -23,6 +23,7 @@ var stamina_bar: ProgressBar
 var health_bar: ProgressBar
 var enemy_bar: ProgressBar
 var enemy_label: Label
+var attack_warning: Label
 var supplies: Label
 var damage_flash: Panel
 var flash_tween: Tween
@@ -65,7 +66,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	default_focus = null
 	setting_buttons.clear()
 	overlay = ColorRect.new()
-	overlay.color = Color("#0e0d11c7")
+	overlay.color = Color("#0e0d1122") if page == "title" else Color("#0e0d11c7")
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
@@ -83,6 +84,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = SIZE_EXPAND_FILL
 	center.size_flags_vertical = SIZE_EXPAND_FILL
+	if page == "title":
+		center.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	scroll.add_child(center)
 	var card := PanelContainer.new()
 	card.custom_minimum_size.x = minf(670 if page == "map" else 510, size.x - 85)
@@ -95,8 +98,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	match page:
 		"title":
 			_heading("The Endless Keep", 43)
-			_caption("Last Hearth  /  Forgotten Barracks")
-			_caption("Falling costs half your loose marks and returns you to Last Hearth.")
+			_caption("Find the Iron Key and reclaim the Warden’s oath.")
+			_caption("If you fall, you lose half your loose marks and return to Last Hearth.")
 			_button("Continue", "continue", not can_continue)
 			_button("New Game", "new")
 			_button("Settings", "settings")
@@ -106,7 +109,8 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			_caption("Starting over replaces your current checkpoint.")
 			_caption(Journal.DEATH_RULE)
 			_button("Cancel", "back")
-			_button("Start New Game", "start")
+			_button("Start New Game · Seed %d" % seed, "start")
+			_button("Start New Game · Different route", "reroll")
 		"fallen":
 			_heading("You fell in the Keep", 35)
 			_caption(Journal.DEATH_RULE)
@@ -123,7 +127,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 		"controls":
 			_heading("Controls", 35)
 			if touch_visible:
-				_caption("Swipe left to move and right to look. Use ACT to interact.")
+				_caption("Drag on the left half to move and on the right to look. Aim the dot and tap ACT.")
 				_caption("Tap STRIKE for a light blow. Hold and release for a heavy strike.")
 				_caption("Hold GUARD. Tap DODGE to step away and BOLT to cast. HEAL uses a draught.")
 			elif using_pad:
@@ -142,8 +146,9 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			map_location = Label.new()
 			menu_box.add_child(map_location)
 			automap = Map.new()
-			automap.custom_minimum_size.y = clampf(size.y * 0.53, 200.0, 350.0)
+			automap.custom_minimum_size.y = clampf(size.y - 86.0 - 281.0 * preferred_scale, 200.0, 350.0)
 			menu_box.add_child(automap)
+			_caption(_objective(run))
 			_caption("H  Last Hearth    □  Visited    ?  Unexplored\n─  Open passage    dashed  Closed    ×  Locked")
 			_button("Close Map", "back")
 		"inventory", "storage", "forge", "scribe", "hearth_gateway", "watch_gateway":
@@ -159,8 +164,17 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 			if not OS.has_feature("mobile"):
 				_setting("touch")
 				_setting("fullscreen")
+			_button("Credits and licenses", "credits")
 			_button("Back", "back")
 			update_settings(prefs)
+		"credits":
+			_heading("The Endless Keep", 35)
+			_caption("Build " + ProjectSettings.get_setting("application/config/version"))
+			_caption("An original game by narmanb. Castle, creatures, painted materials and sounds created for The Endless Keep. Visual reference · The Unwritten Path.")
+			_button("Back", "back")
+			_heading("Godot Engine", 25)
+			_caption(Engine.get_license_text())
+			_engine_notices()
 		_:
 			assert(false, "Unknown menu page")
 	if page == "title" or page == "pause":
@@ -172,6 +186,31 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 	menu_error.hide()
 	if default_focus:
 		default_focus.grab_focus()
+
+func _engine_notices() -> void:
+	var authors := PackedStringArray()
+	for component: Dictionary in Engine.get_copyright_info():
+		authors.append(component.name)
+		for part: Dictionary in component.parts:
+			authors.append(" · ".join(part.copyright))
+			authors.append(part.license + "\n")
+	_caption("\n".join(authors))
+	var licenses := Engine.get_license_info()
+	for name_key: String in licenses:
+		_heading(name_key, 22)
+		_caption(licenses[name_key])
+	_button("Back", "back")
+
+func _objective(run: Dictionary) -> String:
+	if run.items.has("barracks_oath_token"):
+		return "Oath recovered · Save at a shrine or take a gateway."
+	if run.defeated.has(Journal.WARDEN):
+		return "Claim the Oath Token at the Watch Post."
+	if run.layout.version == 1 or run.doors.has("iron_gate"):
+		return "Defeat the Cinder Warden at the Watch Post."
+	if run.items.has("iron_key"):
+		return "Open the iron gate at the Four Arches."
+	return "Find the Iron Key near the Four Arches."
 
 func _progress_page(page: String, run: Dictionary) -> void:
 	var journal: Dictionary = run.progress
@@ -350,10 +389,11 @@ func _build_hud() -> void:
 	prompt.offset_right = 250
 	prompt.offset_top = 31
 	notice = _hud_text(PRESET_CENTER_BOTTOM, HORIZONTAL_ALIGNMENT_CENTER)
-	notice.offset_left = -285
-	notice.offset_right = 285
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	notice.offset_top = -82
+	notice.grow_vertical = GROW_DIRECTION_BEGIN
+	notice.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	notice.offset_top = -42
+	notice.offset_bottom = -42
 	notice.modulate = BRASS
 
 	stamina_bar = ProgressBar.new()
@@ -380,6 +420,11 @@ func _build_hud() -> void:
 	enemy_label.offset_top = 8
 	enemy_bar = _meter(PRESET_CENTER_TOP, Rect2(-107, 41, 214, 7), CRIMSON, 1.0)
 	enemy_bar.hide()
+	attack_warning = _hud_text(PRESET_CENTER_TOP, HORIZONTAL_ALIGNMENT_CENTER)
+	attack_warning.offset_top = 50
+	attack_warning.offset_left = -176
+	attack_warning.offset_right = 176
+	attack_warning.modulate = Color("#ffbf80")
 	damage_flash = Panel.new()
 	damage_flash.mouse_filter = MOUSE_FILTER_IGNORE
 	var vignette := StyleBoxFlat.new()
@@ -416,11 +461,12 @@ func _meter(anchor: int, bounds: Rect2, color: Color, maximum: float) -> Progres
 	meter.offset_bottom = bounds.end.y
 	return meter
 
-func update_combat(health: float, flasks: int, charges: int, threat: String, remaining: float) -> void:
+func update_combat(health: float, flasks: int, charges: int, threat: String, remaining: float, warning := "") -> void:
 	health_bar.visible = health >= 0.0
 	supplies.visible = health >= 0.0
 	health_bar.value = health
 	supplies.text = "Draughts %d   ·   Bolts %d" % [flasks, charges]
+	attack_warning.text = warning
 	enemy_label.text = threat
 	enemy_bar.visible = not threat.is_empty()
 	enemy_bar.value = remaining
@@ -450,6 +496,11 @@ func _layout() -> void:
 	safe.offset_right = -safe_insets.z
 	safe.offset_bottom = -safe_insets.w
 	var unit := clampf(size.y * 0.105, 50.0, 82.0) * preferred_scale
+	# Grow wrapped notices upward, clear of stamina and the nearest touch target.
+	var margin := unit * 3.74 + 12.0 if touch_visible else 0.0
+	var half_width := minf(348.0, (size.x - safe_insets.x - safe_insets.z) * 0.5 - margin)
+	notice.offset_left = -half_width
+	notice.offset_right = half_width
 	_place_touch("move", PRESET_BOTTOM_LEFT, Rect2(6, -1.55 * unit, 1.35 * unit, 1.35 * unit))
 	_place_touch("interact", PRESET_BOTTOM_RIGHT, Rect2(-2.5 * unit, -1.24 * unit, unit, unit))
 	_place_touch("attack", PRESET_BOTTOM_RIGHT, Rect2(-1.24 * unit, -1.24 * unit, unit, unit))

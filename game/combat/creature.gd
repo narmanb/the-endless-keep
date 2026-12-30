@@ -17,6 +17,7 @@ var target_point: Vector3
 var locked_heading := Vector3.FORWARD
 var behavior := "patrol"
 var timer := 0.0
+var attack_duration := 0.0
 var patrol_time := 0.0
 var stride_time := 0.0
 var pose_time := 0.0
@@ -79,7 +80,8 @@ func damage(amount: float, interrupt: bool) -> void:
 		stagger(0.6 if type == "keeper" else 0.72)
 	elif behavior == "patrol":
 		behavior = "pursue"
-	alert.hide()
+	if behavior != "windup":
+		alert.hide()
 
 func stagger(duration: float) -> void:
 	if behavior == "dead":
@@ -187,7 +189,8 @@ func _begin_attack(heading: Vector3) -> void:
 	locked_heading = heading
 	rotation.y = atan2(-heading.x, -heading.z)
 	behavior = "windup"
-	timer = _windup()
+	attack_duration = _windup()
+	timer = attack_duration
 	alert.visible = type in ["watcher", "keeper"]
 	tell_material.albedo_color = Models.MOON if type == "watcher" else Models.FIRE
 	arena.warning(self)
@@ -213,7 +216,7 @@ func _animate(delta: float) -> void:
 	var reach := 0.0
 	var twist := 0.0
 	if behavior == "windup":
-		var amount := floorf((1.0 - timer / _windup()) * 8.0) / 8.0
+		var amount := floorf((1.0 - timer / maxf(attack_duration, 0.001)) * 8.0) / 8.0
 		pose = 0.47 + amount * 1.69
 		twist = 0.46 * amount
 		reach = 0.29 * amount

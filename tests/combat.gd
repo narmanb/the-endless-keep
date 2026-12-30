@@ -188,6 +188,15 @@ func _run() -> void:
 	if "--capture-combat" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("user://combat-smoke.png")
+	var duration: float = foe.attack_duration
+	foe.damage(110.0, false)
+	arena.report("Heavy strike")
+	await _ticks(2)
+	_check(keep.ui.attack_warning.text == "Strike incoming" and keep.ui.notice.text == "Heavy strike",
+		"hit feedback and incoming attack warning remain visible together")
+	_check(foe.alert.visible and foe.behavior == "windup" and foe.attack_duration == duration and
+		foe._windup() < duration, "crossing half health preserves the Warden’s active warning and timing")
+	foe.health = foe.stats.health
 	_stage(foe, Vector3(0, 0, 2.05))
 	for attack_index in 3:
 		await _key(KEY_F)
@@ -354,6 +363,14 @@ func _silence_and_passage(singer: CharacterBody3D) -> void:
 	arena.fighter.charges = 0
 	await _key(KEY_G)
 	_check(arena.silence_remaining == 0.0, "Silence needs a charge to start")
+	arena.fighter.charges = 1
+	keep.player.head.rotation.x = 1.3
+	await _key(KEY_R)
+	await _key(KEY_G)
+	_check(arena.fighter.action == "spell" and arena.silence_remaining == 0.0,
+		"Silence cannot spend the last charge during a bolt windup")
+	await _ticks(50)
+	_check(arena.fighter.charges == 0, "bolt release leaves a valid zero balance")
 	arena.fighter.charges = 3
 	await _enter("nave", "chorister")
 	singer.global_position = keep.world.room_center("nave") + Vector3(-1.64, 0.03, 0.7)

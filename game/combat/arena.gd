@@ -170,7 +170,6 @@ func _try_spawn(room: Dictionary, type: String, id: String, slot: int) -> void:
 func warning(foe: Creature) -> void:
 	tracked = foe
 	sound.play_effect("tell", foe.global_position)
-	report("Bell toll incoming" if foe.type == "watcher" else ("%s winds up" % foe.stats.name))
 
 func enemy_hit(foe: Creature) -> void:
 	tracked = foe
@@ -190,7 +189,8 @@ func invoke_silence() -> void:
 		return
 	if silence_remaining > 0.0 or silence_cooldown > 0.0:
 		return
-	if fighter.charges == 0:
+	# A bolt spends its charge on release. Keep that charge reserved while casting.
+	if fighter.charges <= int(fighter.action == "spell"):
 		report("Silence needs one bolt charge. Rest at Last Hearth to refill.")
 		return
 	fighter.charges -= 1

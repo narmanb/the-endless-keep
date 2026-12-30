@@ -26,3 +26,9 @@ The flooded vaults, rose window, pews, bookcases, folios, hanging Index and puzz
 The law lecterns, stone choir seal and Chorister’s Vault use the original castle kit and pigment atlas. `game/world/wings.gd` builds their geometry. Silence changes playback of the existing synthesized actions and adds no audio recordings.
 
 The app icon is an original raster drawing based on the castle arch and broken sun. Godot uses it for the Android launcher.
+
+## Candidate credits and licenses
+
+The title, opening and Warden images in the [visual guide](ART_BIBLE.md) are original game captures from the integrated expedition test. All three use existing assets. The title frames the live sanctuary with the player camera. The combat warning and map objective use the existing interface font.
+
+Settings → Credits and licenses identifies the project and its visual reference. The panel displays the running Godot engine's MIT license, component copyrights and bundled third-party license texts through the engine APIs. [Godot licensing](https://godotengine.org/license/) · [Third-party notices](https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt)

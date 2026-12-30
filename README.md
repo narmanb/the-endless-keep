@@ -2,7 +2,9 @@
 
 An original first-person dark-fantasy dungeon crawler built in Godot 4. Enter the Forgotten Barracks from Last Hearth and explore twelve seeded dungeon rooms beyond the sanctuary. The [visual guide](docs/ART_BIBLE.md) compares the three Phase 2 sample spaces at 180p and 360p.
 
-Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and find the Iron Key on a side path before retrieving the Oath Token at the Watch Post. The token opens a return shortcut. At the Four Arches, follow the hanging sun to the optional belfry and match the marks on the overhead beam for an enduring healing bonus. Save there or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected items, opened gates, and discovered map.
+Open `project.godot` and run the main scene, or run `godot --path .`. Start a new game, raise the Barracks gate, and find the Iron Key on a side path before retrieving the Oath Token at the Watch Post. The token opens a return shortcut. At the Four Arches, follow the hanging sun to the optional belfry and match the marks on the overhead beam for an enduring healing bonus. Save at the Watch Post shrine or backtrack to the Last Hearth marker and interact to save. **Continue** restores your last checkpoint, collected items, opened gates, and discovered map.
+
+The map shows your next objective. With a checkpoint on disk, **New Game** offers a choice of replaying the seed or starting a different route. Either choice replaces the save. Use **Continue** to keep your progress.
 
 After claiming the token, revisit Counterweight Hall to explore the Drowned Cathedral and Infinite Archive prototypes. New expeditions include the laws of Silence and Passage. Continue preserves the layout stored in your checkpoint. [Routes and puzzles](docs/GENERATION.md) · [Dungeon laws](docs/LAWS.md)
 
@@ -31,6 +33,8 @@ godot --headless --path . --script tests/generation.gd
 godot --headless --path . --script tests/atmosphere.gd
 godot --headless --path . --fixed-fps 60 tests/smoke.tscn -- --seed=314159
 godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
+godot --headless --path . --fixed-fps 60 tests/expedition.tscn -- --seed=180013
+godot --headless --path . --fixed-fps 60 tests/expedition.tscn -- --seed=314159
 ```
 
 For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed chooses the route shape, room placements, and dressing. See [generation and navigation](docs/GENERATION.md).

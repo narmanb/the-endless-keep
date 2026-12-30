@@ -16,11 +16,28 @@ func _run() -> void:
 	game.store = Store.new("user://display-probe-%d.json" % OS.get_process_id())
 	game.preferences_path = "user://display-probe-%d-prefs.json" % OS.get_process_id()
 	root.add_child(game)
-	game._start_new()
-	game.state.items.append("law_silence")
+	var first_world: Node = game.world
 	game.preferences.touch = true
+	game._apply_settings()
+	game._start_new()
+	var opening: String = game.ui.notice.text
+	if game.world != first_world or not game.player.camera.visible or game.player.camera.transform != Transform3D.IDENTITY:
+		printerr("New game did not reuse the title world and restore the first-person camera")
+		quit(1)
+		return
+	game.state.items.append("law_silence")
 	game.preferences.interface_scale = 1.25
 	game._apply_settings()
+	game._show_page("pause")
+	game._command("settings")
+	game._command("credits")
+	if game.page != "credits" or game.ui.menu_box.get_child_count() < 5:
+		printerr("Could not read credits")
+		quit(1)
+		return
+	game._command("back")
+	game._command("back")
+	game._command("resume")
 	for requested in [Vector2i(960, 540), Vector2i(1080, 486), Vector2i(800, 600)]:
 		root.size = requested
 		for frame in 6:
@@ -39,6 +56,21 @@ func _run() -> void:
 					quit(1)
 					return
 			buttons.append(bounds)
+		game.ui.message(opening)
+		await RenderingServer.frame_post_draw
+		var notice: Rect2 = game.ui.notice.get_global_rect()
+		if not canvas.encloses(notice) or notice.intersects(game.ui.stamina_bar.get_global_rect()) or buttons.any(func(rect): return rect.intersects(notice)):
+			printerr("Opening instructions collide with HUD at ", requested)
+			quit(1)
+			return
+		game._command("map")
+		for frame in 4:
+			await RenderingServer.frame_post_draw
+		if not canvas.encloses(game.ui.default_focus.get_global_rect()):
+			printerr("Map exit is offscreen at ", requested)
+			quit(1)
+			return
+		game._command("back")
 		var expected_width := roundi(180.0 * root.size.x / root.size.y)
 		if root.size != requested or game.view.world.size != Vector2i(expected_width, 180):
 			printerr("Incorrect world viewport at ", requested)

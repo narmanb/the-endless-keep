@@ -2,3 +2,5 @@
 /build/
 *.apk
 *.aab
+/android/.build_version
+/android/build/

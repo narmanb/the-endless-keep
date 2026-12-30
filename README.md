@@ -36,3 +36,4 @@ godot --headless --path . --fixed-fps 60 tests/combat.tscn -- --seed=314159
 For a reproducible in-game run, launch with `godot --path . -- --seed=314159` and select New Game. Continue uses the seed stored in the checkpoint. The seed chooses the route shape, room placements, and dressing. See [generation and navigation](docs/GENERATION.md).
 
 See [phase status](docs/PHASE_STATUS.md) and [handoff](docs/HANDOFF.md) for the implementation gate and platform verification.
+For Android and Windows export instructions and device checks, see [Platform QA](docs/PLATFORM_QA.md).

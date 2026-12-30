@@ -91,6 +91,7 @@ func _show_page(next: String) -> void:
 	if is_instance_valid(player):
 		player.clear_intent()
 	get_tree().paused = not page.is_empty()
+	view.suspend_rendering(get_tree().paused)
 	var capture := page.is_empty() and not OS.has_feature("mobile")
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
@@ -435,6 +436,8 @@ func _adjust_setting(key: String) -> void:
 	match key:
 		"height":
 			preferences.height = _next_option(Preferences.HEIGHTS, preferences.height)
+		"frame_limit":
+			preferences.frame_limit = _next_option(Preferences.FRAME_LIMITS, preferences.frame_limit)
 		"sensitivity":
 			preferences.sensitivity = _next_option([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], preferences.sensitivity)
 		"interface_scale":
@@ -455,6 +458,7 @@ func _adjust_setting(key: String) -> void:
 func _apply_settings() -> void:
 	if is_instance_valid(combat):
 		combat.keep_action_sounds = preferences.silence_audio
+	Engine.max_fps = preferences.frame_limit
 	view.height_limit = preferences.height
 	view.update_resolution()
 	player.sensitivity = preferences.sensitivity

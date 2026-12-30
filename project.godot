@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 config/name="The Endless Keep"
+config/icon="res://game/art/app-icon.png"
 run/main_scene="res://game/keep.tscn"
+config/version="0.8.0"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
@@ -19,3 +21,4 @@ pointing/emulate_mouse_from_touch=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
+textures/vram_compression/import_etc2_astc=true

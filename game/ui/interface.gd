@@ -151,6 +151,7 @@ func show_menu(page: String, can_continue: bool, seed: int, prefs: Dictionary, r
 		"settings":
 			_heading("Settings", 35)
 			_setting("height")
+			_setting("frame_limit")
 			_setting("sensitivity")
 			_setting("sway")
 			_setting("interface_scale")
@@ -261,6 +262,7 @@ func update_settings(prefs: Dictionary) -> void:
 	if setting_buttons.is_empty():
 		return
 	setting_buttons.height.text = "World resolution   •   " + ("Native" if prefs.height == 0 else "%dp" % prefs.height)
+	setting_buttons.frame_limit.text = "Frame limit   •   " + ("Display default" if prefs.frame_limit == 0 else "%d FPS" % prefs.frame_limit)
 	setting_buttons.sensitivity.text = "Look sensitivity   •   %d%%" % roundi(prefs.sensitivity * 100.0)
 	setting_buttons.sway.text = "Camera sway   •   " + _on_off(prefs.sway)
 	setting_buttons.interface_scale.text = "Interface scale   •   %d%%" % roundi(prefs.interface_scale * 100.0)

@@ -4,7 +4,7 @@ config_version=5
 config/name="The Endless Keep"
 config/icon="res://game/art/app-icon.png"
 run/main_scene="res://game/keep.tscn"
-config/version="0.9.0-rc1"
+config/version="0.9.1-test1"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

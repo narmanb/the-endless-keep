@@ -26,12 +26,18 @@ var hurt_cooldown := 0.0
 var dodge_time := 0.0
 var blade: Node3D
 var shield: Node3D
+var swing_kind := ""
+var swing_duration := 0.0
+var swing_clock := 0.0
+var blade_mount: Node3D
 
 func _ready() -> void:
-	blade = Models.pivot(explorer.camera, Vector3(0.48, -0.42, -0.78))
+	blade_mount = Models.pivot(explorer.camera, Vector3(0.40, -0.46, -0.68))
+	blade = Models.pivot(blade_mount, Vector3.ZERO)
 	shield = Models.pivot(explorer.camera, Vector3(-0.48, -0.61, -0.62))
-	Models.blade(blade, 0.73)
-	Models.box(blade, Vector3(0, -0.14, 0.03), Vector3(0.20, 0.25, 0.21), Models.LINEN)
+	Models.blade(blade, 1.02)
+	Models.box(blade, Vector3(0, -0.16, 0.03), Vector3(0.18, 0.19, 0.17), Models.LINEN)
+	Models.box(blade, Vector3(0.09, -0.36, 0.10), Vector3(0.22, 0.34, 0.20), Models.LINEN, -0.25)
 	Models.buckler(shield)
 	shield.hide()
 
@@ -60,6 +66,10 @@ func request(move: String) -> void:
 		arena.report("Too winded to attack.")
 		return
 	action = move
+	if move in ["light", "heavy"]:
+		swing_kind = move
+		swing_duration = strike.windup + strike.recovery
+		swing_clock = swing_duration
 	queued_attack = strike
 	windup = strike.windup
 	arena.noise(explorer.global_position, 7.0)
@@ -99,6 +109,7 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 	if action == "heal" or amount > 13.0:
 		action = ""
 		windup = 0.0
+		swing_clock = 0.0
 		recovery = maxf(recovery, 0.24)
 	arena.sound.play_effect("hurt")
 	arena.hurt(health == 0.0)
@@ -125,11 +136,34 @@ func _physics_process(delta: float) -> void:
 	blade.visible = not arena.state.progress.equipped.is_empty()
 	shield.visible = guarding
 	shield.position.y = -0.39 if guarding else -0.68
-	blade.rotation.z = lerp_angle(blade.rotation.z,
-		(-0.51 if windup > 0.0 else (1.48 if recovery > 0.09 else 0.27)), delta * 14.0)
-	blade.rotation.x = lerp_angle(blade.rotation.x,
-		(-0.49 if action == "heavy" and windup > 0.0 else (0.82 if recovery > 0.09 else -0.19)), delta * 14.0)
-	blade.position.y = -0.63 if guarding or dodge_time > 0.0 else -0.43
+	# Pull the held weapon toward the camera when its grip approaches solid walls.
+	var grip: Vector3 = explorer.camera.to_global(Vector3(0.40, -0.46, -0.68))
+	var query := PhysicsRayQueryParameters3D.create(explorer.camera.global_position, grip, 1, [explorer.get_rid()])
+	var obstruction: Dictionary = explorer.get_world_3d().direct_space_state.intersect_ray(query)
+	var clearance := 1.0
+	if not obstruction.is_empty():
+		clearance = clampf(explorer.camera.global_position.distance_to(obstruction.position) / 0.85, 0.25, 1.0)
+	blade_mount.position = Vector3(0.40, -0.46, -0.68) * clearance
+	var pose := Vector3(-0.27, -0.18, -0.23)
+	var shift := Vector3.ZERO
+	if swing_clock > 0.0:
+		swing_clock = maxf(0.0, swing_clock - delta)
+		var phase := 1.0 - swing_clock / swing_duration
+		var impact := float(ATTACKS[swing_kind].windup) / swing_duration
+		var ready := Vector3(-0.65, 0.52, -0.65) if swing_kind == "heavy" else Vector3(-0.25, 0.46, -0.55)
+		var follow := Vector3(0.38, -0.68, 0.62) if swing_kind == "heavy" else Vector3(0.12, -0.75, 0.48)
+		if phase < impact:
+			# The blade crosses the target as damage is applied at the end of windup.
+			var t := phase / impact
+			pose = pose.lerp(ready, smoothstep(0.0, 0.30, t)).lerp(follow, smoothstep(0.30, 1.0, t))
+		else:
+			var t := (phase - impact) / (1.0 - impact)
+			pose = follow.lerp(pose, smoothstep(0.15, 1.0, t))
+		shift = Vector3(-0.17, 0.04, -0.15) * sin(phase * PI)
+	if guarding or dodge_time > 0.0:
+		shift.y -= 0.19
+	blade.position = shift
+	blade.rotation = pose
 
 func _release() -> void:
 	var move := action

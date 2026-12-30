@@ -4,6 +4,7 @@ These are development builds of The Endless Keep 0.9.0-rc1. The APK is signed wi
 
 ## Install and play
 
+- **Galaxy S25 Plus.** The smaller `The-Endless-Keep-ARM64-0.9.0-rc1.zip` contains only the 64-bit ARM build. Use this or the combined ARM build. Both install the same application.
 - **Android ZIP.** In My Files or Files, go to Downloads, extract `The-Endless-Keep-Android-0.9.0-rc1.zip` and tap the APK inside. If a chat client reports “Couldn’t open file” with a workspace path, use the private browser download page from the build handoff. That error occurs before installation.
 - **Android APK.** Open `The-Endless-Keep-Android-0.9.0-rc1.apk` on the device and follow the system prompts for installing from that source. With USB debugging already enabled, the alternative is `adb install -r The-Endless-Keep-Android-0.9.0-rc1.apk`. The APK uses `com.narmanb.endlesskeep`, supports ARM64 and ARMv7, and requires Android 7.0 or newer. Android 16 is the target SDK.
 - **Windows.** Extract the ZIP and run `The-Endless-Keep.exe` with its matching `.pck` in the same directory. This export targets x86-64 Windows and uses Godot's Compatibility renderer. The development executable has no Windows signing certificate.
@@ -18,6 +19,8 @@ Use Godot 4.7.2 with its matching standard export templates including `android_s
 ```
 
 The export script imports assets, installs the Gradle template if absent, writes the signed debug APK and exports Windows to `build/windows`. Pass an output directory to override `build` or set `GODOT_BIN` to a specific Godot executable.
+
+To reproduce the compact phone build, use a scratch checkout of the same revision, set `architectures/armeabi-v7a=false` in the Android preset and keep `architectures/arm64-v8a=true`. Run the same export and verify with `./scripts/verify_apk.sh build/The-Endless-Keep.apk arm64`. Without the final argument, the verifier expects both architectures.
 
 ## Device checklist
 

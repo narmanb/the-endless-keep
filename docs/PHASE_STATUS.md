@@ -11,6 +11,6 @@
 | 6. Content production and atmosphere | First-region gate complete | Twelve Barracks rooms, belfry puzzle, secrets, Watch Post arena and ambience. Drowned Cathedral and Infinite Archive are playable three-room prototypes. |
 | 7. Dungeon laws and safe variation | Complete | Silence changes detection and feedback. Passage opens a validated, persistent vault entrance. Earlier checkpoints retain their layouts. |
 | 8. Performance, Android builds and QA | Build gate complete | Signed Android debug APK, Windows export, Linux baseline and device checklist. Hardware validation remains open. |
-| 9. Integrated polish and release candidate | Next | Astra 6.3 High. |
+| 9. Integrated polish and release candidate | Candidate built | 0.9.0-rc1 includes a compact ARM64 APK, dual-ABI APK and Windows ZIP. Two integrated routes passed. Physical device testing remains open. |
 
-See [generation and navigation](GENERATION.md) for route and validation details. Real Android touch, handheld performance, Windows testing and exports remain pending.
+See [generation and navigation](GENERATION.md) for route and validation details. Real Android touch, handheld performance and Windows execution remain pending.

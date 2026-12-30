@@ -2,6 +2,7 @@
 # Check the artifact itself. Requires the Android SDK and Python 3.
 set -euo pipefail
 apk="${1:-build/The-Endless-Keep.apk}"
+abi="${2:-both}"
 sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
 tools="$sdk/build-tools/${ANDROID_BUILD_TOOLS:-36.1.0}"
 "$tools/apksigner" verify --verbose --print-certs "$apk"
@@ -27,7 +28,11 @@ require(not any(p.get(ns + "name") == "android.permission.INTERNET" for p in roo
 require(any(c.get(ns + "name") == "android.intent.category.LAUNCHER" for c in root.iter("category")), "Missing launcher")
 with zipfile.ZipFile(sys.argv[1]) as apk:
     require(apk.testzip() is None, "Corrupt APK")
-    for path in ("assets/project.binary", "assets/game/keep.gdc", "lib/arm64-v8a/libgodot_android.so", "lib/armeabi-v7a/libgodot_android.so"):
+    require(sys.argv[2] in ("arm64", "both"), "Specify arm64 or both")
+    expected = {"arm64-v8a"} if sys.argv[2] == "arm64" else {"arm64-v8a", "armeabi-v7a"}
+    actual = {path.split("/")[1] for path in apk.namelist() if path.startswith("lib/") and path.endswith(".so")}
+    require(actual == expected, f"Unexpected architectures: {actual}")
+    for path in ["assets/project.binary", "assets/game/keep.gdc"] + [f"lib/{abi}/libgodot_android.so" for abi in expected]:
         require(apk.getinfo(path).file_size, f"Empty asset {path}")
 print("Verified", package, root.get(ns + "versionName"), authorities)
-' "$apk"
+' "$apk" "$abi"

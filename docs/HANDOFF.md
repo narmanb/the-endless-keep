@@ -1,22 +1,32 @@
-# Phase 8 handoff
+# Phase 9 handoff · 0.9.0-rc1
 
 - Development branch `develop/endless-keep`
-- Build source `6d2b290ae1312c1801ce31bea569ba11b108d59b`
-- Next phase is **9 · Integrated polish and release candidate** on **Astra 6.3 High**.
+- Candidate source `c91b9ee60158c9c14baa6f055e8e50b448255e3e`
+- Candidate status is **ready for device testing**. Main and the reference project remain unchanged.
 
-## What landed
+## Playable content
 
-Godot export presets and `scripts/export.sh` produce a signed ARM64/ARMv7 Android test APK and an unsigned x86-64 Windows package. The Android build targets API 36 and supports API 24 and up. Build locally with Godot 4.7.2, its templates, JDK 21 and the Android SDK. [Build and installation guide](PLATFORM_QA.md)
+Last Hearth, twelve Forgotten Barracks rooms, the Warden, rescue, forge, storage, checkpoints and two dungeon laws are playable. The Cathedral and Archive remain prototypes. New Game offers a different route when replacing an existing save. Continue preserves the old route. Only one save slot is available.
 
-Settings now offer 30 FPS and 60 FPS caps alongside the display default. The 180p default is preserved. Menus keep a rendered background snapshot so the world viewport can idle until play resumes. Resizing while paused refreshes the snapshot. The experimental shader change had mixed results under llvmpipe and was dropped. [Baseline and repro commands](PERFORMANCE.md)
+## Changes
 
-## Verification and remaining work
+- `game/keep.gd` and `game/ui/interface.gd` frame the title beside the gate, reuse the untouched starting world, fit touch hints above stamina, add map objectives and include engine credits. [Rendered captures](ART_BIBLE.md#release-candidate-review)
+- `game/combat` keeps the Warden's active warning intact across a hit and reserves the last bolt charge during casting. The HUD separates windup cues from hit feedback.
+- `export_presets.cfg` and `scripts/export.sh` use Godot's Gradle source template. `scripts/verify_apk.sh` detects the duplicated provider authorities seen in 0.8.0. The reported chat file-opening failure happened before installation. ZIP downloads are available alongside both APKs.
 
-- Linux tests covered 516 seeds, 11 atmosphere and puzzle checks, 155 navigation and input checks, and 90 combat checks.
-- The graphical test verified three simulated window shapes at 125% interface scale, the pause snapshot, resume and input reset. Profiling ran on a Linux virtual display with Mesa software rasterization.
-- APK validation checked the development signature, ZIP integrity, 16 KiB alignment, application ID, SDK levels, ABIs and packaged project data. Windows validation checked the x86-64 executable format and started the exported game pack with the matching Linux Godot engine.
-- Galaxy S25 Plus, Retroid, Windows runtime, audible mixing, and extended-session GPU and thermal performance require physical testing.
+## Verification
 
-## Start Phase 9
+Run the [README commands](../README.md#verification), then `godot --script tests/display.gd` on a graphics display. Godot 4.7.2 on Linux passed 516 seeds across 32 layouts, 11 atmosphere, 155 navigation and 94 combat checks. Display checks passed for three window shapes at 125% scale, including pause and resume. The integrated runner used default damage and enemy placement with scripted movement, targeting and guard timing. It retreated for a save, fought seven enemies, took the Oath Token, opened the shortcut, tempered the Hearthblade and restored the checkpoint.
 
-Review a complete seeded expedition in play. Focus on navigation clarity, creature tells, and pacing across the sanctuary, Barracks and optional branches. Follow the device checklist and repeat the export and regression checks after fixes. Package a versioned candidate build and record what was verified. [Master plan](MASTER_PLAN.md)
+| Seed | Key room | Checks | Loose marks after upgrade |
+| --- | --- | --- | --- |
+| 180013 | Collapsed Cells west of the crossing | 40 passed | 29 |
+| 314159 | Empty Armory east of the crossing | 40 passed | 33 |
+
+The direct scripted routes took about 102 and 107 seconds of simulation. These runs skip searching and use precise timing. Human pacing against the 10–20 minute target remains open. The separate combat suite covers death and recovery. The navigation suite includes optional regions.
+
+[Platform QA](PLATFORM_QA.md) covers rebuilds, installation and device tests. Both signed Android exports passed SDK and archive checks. The compact export changes only the ABI selection. The Windows ZIP passed integrity checks and its game pack started under matching Linux Godot. The Windows executable was inspected as x86-64 PE.
+
+## Remaining gate
+
+Verify the signed-in phone download, install, launch, safe areas, physical touch and gamepad controls, audio, suspend and thermal behavior on Galaxy S25 Plus and Retroid. Run the executable on Windows. There is no on-device FPS result or production signing key. Keep release and merge decisions separate from candidate testing.

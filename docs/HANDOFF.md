@@ -36,3 +36,9 @@ Verify the signed-in phone download, install, launch, safe areas, physical touch
 Justin's screen recording showed the sword moving sideways with an awkward grip. The test build enlarges the blade, adds a forearm, changes the light and heavy strike poses and aligns the follow-through with damage timing. A wall ray pulls the weapon grip inward when obstructed. Melee damage and reach remain unchanged pending a play test. The player-wall clipping in his screenshot has not been reproduced. A scripted push into one passage wall stopped the player, which does not rule out clipping elsewhere.
 
 Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` for that single wall check. The candidate still needs physical phone testing. Continue investigating the screenshot before declaring wall clipping fixed.
+
+## 0.9.1-test2 · edge profile and first passage
+
+The Hearthblade uses a tapered steel mesh with a diamond cross-section, narrow guard and dark grip. The held blade sits low and angled. A quick forward attack selects a thrust, including with the touch movement zone. Slower movement selects a slash. Both attacks still support the existing light and heavy inputs. The thrust aims more narrowly, and regular sword attacks have a shorter reach than in test1.
+
+The weapon fit uses checks along the blade, guard and hand to keep the visible sword on the near side of solid geometry. The passage roof and portal lintels now have separate undersides to avoid flicker where they overlap. The first-passage test pushes the player into both walls in the Hearth-to-Gatehouse connector and verifies the two attack selections. The Android appearance of the reported wall and ceiling issues still needs a phone test.

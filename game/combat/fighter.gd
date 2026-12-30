@@ -3,8 +3,8 @@ extends Node
 const Models = preload("res://game/art/combat_models.gd")
 const Journal = preload("res://game/progression/journal.gd")
 const ATTACKS := {
-	"light": {"windup": 0.13, "recovery": 0.32, "cost": 12.0, "hit": 35.0, "reach": 2.27},
-	"heavy": {"windup": 0.39, "recovery": 0.51, "cost": 28.0, "hit": 65.0, "reach": 2.62},
+	"light": {"windup": 0.13, "recovery": 0.32, "cost": 12.0, "hit": 35.0, "reach": 2.04},
+	"heavy": {"windup": 0.39, "recovery": 0.51, "cost": 28.0, "hit": 65.0, "reach": 2.23},
 	"spell": {"windup": 0.26, "recovery": 0.46, "cost": 20.0, "hit": 44.0, "reach": 11.0},
 }
 const MAX_HEALTH := 100.0
@@ -27,17 +27,18 @@ var dodge_time := 0.0
 var blade: Node3D
 var shield: Node3D
 var swing_kind := ""
+var thrusting := false
 var swing_duration := 0.0
 var swing_clock := 0.0
 var blade_mount: Node3D
 
 func _ready() -> void:
-	blade_mount = Models.pivot(explorer.camera, Vector3(0.40, -0.46, -0.68))
+	blade_mount = Models.pivot(explorer.camera, Vector3.ZERO)
 	blade = Models.pivot(blade_mount, Vector3.ZERO)
 	shield = Models.pivot(explorer.camera, Vector3(-0.48, -0.61, -0.62))
-	Models.blade(blade, 1.02)
-	Models.box(blade, Vector3(0, -0.16, 0.03), Vector3(0.18, 0.19, 0.17), Models.LINEN)
-	Models.box(blade, Vector3(0.09, -0.36, 0.10), Vector3(0.22, 0.34, 0.20), Models.LINEN, -0.25)
+	Models.hearthblade(blade)
+	Models.box(blade, Vector3(0, -0.15, 0.015), Vector3(0.119, 0.145, 0.113), Models.LINEN)
+	Models.box(blade, Vector3(0.05, -0.34, 0.085), Vector3(0.15, 0.30, 0.135), Models.LINEN, -0.25)
 	Models.buckler(shield)
 	shield.hide()
 
@@ -67,6 +68,11 @@ func request(move: String) -> void:
 		return
 	action = move
 	if move in ["light", "heavy"]:
+		var forward_speed: float = -explorer.get_real_velocity().dot(explorer.global_basis.z)
+		thrusting = not arena.state.progress.equipped.is_empty() and explorer.movement_input().y < -0.65 and forward_speed > 2.75
+		if thrusting:
+			strike.reach += 0.12
+			strike["thrust"] = true
 		swing_kind = move
 		swing_duration = strike.windup + strike.recovery
 		swing_clock = swing_duration
@@ -136,34 +142,61 @@ func _physics_process(delta: float) -> void:
 	blade.visible = not arena.state.progress.equipped.is_empty()
 	shield.visible = guarding
 	shield.position.y = -0.39 if guarding else -0.68
-	# Pull the held weapon toward the camera when its grip approaches solid walls.
-	var grip: Vector3 = explorer.camera.to_global(Vector3(0.40, -0.46, -0.68))
-	var query := PhysicsRayQueryParameters3D.create(explorer.camera.global_position, grip, 1, [explorer.get_rid()])
-	var obstruction: Dictionary = explorer.get_world_3d().direct_space_state.intersect_ray(query)
-	var clearance := 1.0
-	if not obstruction.is_empty():
-		clearance = clampf(explorer.camera.global_position.distance_to(obstruction.position) / 0.85, 0.25, 1.0)
-	blade_mount.position = Vector3(0.40, -0.46, -0.68) * clearance
-	var pose := Vector3(-0.27, -0.18, -0.23)
-	var shift := Vector3.ZERO
+	_pose_blade(delta, guarding)
+
+func _pose_blade(delta: float, guarding: bool) -> void:
+	var carry := Vector3(0.43, -0.62, -0.77)
+	var carry_angle := Vector3(-0.63, 1.02, -0.26)
+	var grip := carry
+	var pose := carry_angle
 	if swing_clock > 0.0:
 		swing_clock = maxf(0.0, swing_clock - delta)
-		var phase := 1.0 - swing_clock / swing_duration
-		var impact := float(ATTACKS[swing_kind].windup) / swing_duration
-		var ready := Vector3(-0.65, 0.52, -0.65) if swing_kind == "heavy" else Vector3(-0.25, 0.46, -0.55)
-		var follow := Vector3(0.38, -0.68, 0.62) if swing_kind == "heavy" else Vector3(0.12, -0.75, 0.48)
-		if phase < impact:
-			# The blade crosses the target as damage is applied at the end of windup.
-			var t := phase / impact
-			pose = pose.lerp(ready, smoothstep(0.0, 0.30, t)).lerp(follow, smoothstep(0.30, 1.0, t))
+		var elapsed := swing_duration - swing_clock
+		var impact: float = ATTACKS[swing_kind].windup
+		var heavy := swing_kind == "heavy"
+		var chamber := Vector3(0.59, -0.19 if heavy else -0.38, -0.57)
+		var chamber_angle := Vector3(-0.22, 0.53, -0.9)
+		var contact := Vector3(-0.27, -0.48 if heavy else -0.38, -0.91)
+		var contact_angle := Vector3(-0.59, 0.35, 1.06 if heavy else 1.35)
+		if thrusting:
+			chamber = Vector3(0.44, -0.55, -0.51)
+			chamber_angle = Vector3(-1.20, 0.85, 0.12)
+			contact = Vector3(0.12, -0.26, -1.02)
+			contact_angle = Vector3(-1.46, 0.68, 0.18)
+		if elapsed < impact:
+			var draw := smoothstep(0.0, 0.44, elapsed / impact)
+			var strike := smoothstep(0.44, 1.0, elapsed / impact)
+			grip = carry.lerp(chamber, draw).lerp(contact, strike)
+			pose = carry_angle.lerp(chamber_angle, draw).lerp(contact_angle, strike)
 		else:
-			var t := (phase - impact) / (1.0 - impact)
-			pose = follow.lerp(pose, smoothstep(0.15, 1.0, t))
-		shift = Vector3(-0.17, 0.04, -0.15) * sin(phase * PI)
+			var retract := smoothstep(0.0, swing_duration - impact, elapsed - impact)
+			grip = contact.lerp(carry, retract)
+			pose = contact_angle.lerp(carry_angle, retract)
 	if guarding or dodge_time > 0.0:
-		shift.y -= 0.19
-	blade.position = shift
+		grip.y -= 0.24
+	blade.position = grip
 	blade.rotation = pose
+	_clear_weapon_from_wall()
+
+func _clear_weapon_from_wall() -> void:
+	# Scale the pose about the eye so the whole silhouette stays on our side of stone.
+	blade_mount.scale = Vector3.ONE
+	if not blade.visible:
+		return
+	var eye: Vector3 = explorer.camera.global_position
+	var space: PhysicsDirectSpaceState3D = explorer.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(eye, eye, 1, [explorer.get_rid()])
+	var clearance := 1.0
+	for sample: Vector3 in [Vector3(0, 1.04, 0), Vector3(-0.08, 0.48, 0),
+			Vector3(0.08, 0.48, 0), Vector3(-0.18, 0, 0), Vector3(0.18, 0, 0),
+			Vector3(0.12, -0.49, 0.14)]:
+		query.to = blade.to_global(sample)
+		var obstruction := space.intersect_ray(query)
+		if not obstruction.is_empty():
+			var hit_distance: float = eye.distance_to(obstruction.position)
+			clearance = minf(clearance, (hit_distance - 0.065) / eye.distance_to(query.to))
+	blade_mount.scale = Vector3.ONE * maxf(clearance, 0.12)
+	blade.visible = clearance >= 0.12
 
 func _release() -> void:
 	var move := action

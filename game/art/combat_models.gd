@@ -52,6 +52,41 @@ static func blade(parent: Node3D, scale_value := 1.0) -> void:
 	box(parent, Vector3(0, 0.44, 0.043) * scale_value, Vector3(0.045, 0.84, 0.014) * scale_value, IRON)
 	box(parent, Vector3(0, 0.986, 0) * scale_value, Vector3(0.121, 0.121, 0.076) * scale_value, EDGE, PI / 4)
 
+# Diamond cross-section with a tapered point and two thin cutting edges.
+static func hearthblade(parent: Node3D) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[Vector3] = [
+		Vector3(0.069, 0.035, 0.024), Vector3(0.060, 0.69, 0.019),
+		Vector3(0.043, 0.88, 0.012), Vector3(0.0, 1.04, 0.0)]
+	for row in 3:
+		var lower := rings[row]
+		var upper := rings[row + 1]
+		for face in 4:
+			var a := _blade_corner(lower, face)
+			var b := _blade_corner(lower, (face + 1) % 4)
+			var c := _blade_corner(upper, (face + 1) % 4)
+			var d := _blade_corner(upper, face)
+			for point: Vector3 in ([a, b, d] if row == 2 else [a, b, d, b, c, d]):
+				surface.set_uv(Vector2(point.x * 4.0, point.y * 1.3))
+				surface.set_color(Color("#bab3a4") if face in [0, 2] else Color("#6e7181"))
+				surface.add_vertex(point)
+	var blade_mesh := _mesh(parent, surface.commit(), Vector3.ZERO, Color.WHITE, 0.0)
+	blade_mesh.material_override.vertex_color_use_as_albedo = true
+	blade_mesh.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	taper(parent, Vector3(0, -0.129, 0), 0.034, 0.039, 0.24, COAL, 8)
+	taper(parent, Vector3(0, -0.253, 0), 0.043, 0.041, 0.05, GOLD, 6)
+	box(parent, Vector3.ZERO, Vector3(0.25, 0.048, 0.067), IRON)
+	for side in [-1, 1]:
+		box(parent, Vector3(side * 0.135, 0.014, 0), Vector3(0.086, 0.041, 0.061), GOLD, side * 0.36)
+
+static func _blade_corner(ring: Vector3, side: int) -> Vector3:
+	match side:
+		0: return Vector3(ring.x, ring.y, 0)
+		1: return Vector3(0, ring.y, ring.z)
+		2: return Vector3(-ring.x, ring.y, 0)
+		_: return Vector3(0, ring.y, -ring.z)
+
 static func buckler(parent: Node3D) -> void:
 	var plate := taper(parent, Vector3.ZERO, 0.38, 0.31, 0.12, IRON, 8)
 	plate.rotation.x = PI / 2

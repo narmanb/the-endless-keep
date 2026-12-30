@@ -117,6 +117,13 @@ func _run() -> void:
 		return
 	_stage(foe, Vector3(0, 0, 3.0))
 	await _ticks(4)
+	var outside_reach_health: float = foe.health
+	await _key(KEY_F)
+	await _ticks(25)
+	_check(foe.health == outside_reach_health, "a heavy slash misses an enemy three meters away")
+	await _ticks(33)
+	_stage(foe, Vector3(0, 0, 3.0))
+	await _ticks(4)
 	var charges: int = fighter.charges
 	await _key(KEY_R)
 	await _ticks(21)

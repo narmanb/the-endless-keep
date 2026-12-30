@@ -218,7 +218,9 @@ func player_hit(move: String, attack: Dictionary) -> void:
 			continue
 		var offset := foe.point() - eye
 		var range_to := offset.length()
-		var arc := 0.982 if move == "spell" else (0.64 if move == "heavy" else 0.77)
+		var arc := 0.982 if move == "spell" else (0.72 if move == "heavy" else 0.80)
+		if attack.get("thrust", false):
+			arc = 0.965
 		if range_to <= best and aim.dot(offset.normalized()) >= arc and clear_line(eye, foe.point(), explorer, foe):
 			best = range_to
 			target = foe
@@ -228,7 +230,9 @@ func player_hit(move: String, attack: Dictionary) -> void:
 	if target:
 		tracked = target
 		sound.play_effect("hit", target.global_position)
-		if move == "heavy":
+		if attack.get("thrust", false):
+			report("Thrust landed")
+		elif move == "heavy":
 			report("Heavy strike")
 		elif move == "spell":
 			report("Ember bolt hit")

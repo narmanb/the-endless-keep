@@ -225,7 +225,9 @@ func _build_passage(link: Dictionary, state: Dictionary) -> void:
 	var kit := Kit.new(passage, {"size": Vector3(2.4, 2.75, span), "center_z": 0.0, "tone": "ash"},
 		int(state.seed) ^ str(link.a).hash())
 	kit.block(Vector3(0, -0.213, 0), Vector3(2.9, 0.4, span + 0.02), Paint.PAVING)
-	kit.block(Vector3(0, 2.93, 0), Vector3(2.9, 0.36, span + 0.02), Paint.ROCK)
+	# Extend the roof into the lintels while keeping their undersides on
+	# separate planes. The overlap used to flicker along the doorway seam.
+	kit.block(Vector3(0, Layout.PASSAGE_HEIGHT + 0.22, 0), Vector3(2.9, 0.36, span + 0.02), Paint.ROCK)
 	for side in [-1, 1]:
 		kit.block(Vector3(side * 1.37, 1.375, 0), Vector3(0.34, 2.75, span + 0.02), Paint.ASHLAR)
 	kit.sconce(Vector3(-1.18, 1.48, 0), Vector3.RIGHT, 4.6)

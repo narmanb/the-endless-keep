@@ -68,6 +68,17 @@ func _check_poses() -> bool:
 		var impact: float = attack.windup
 		var duration: float = impact + attack.recovery
 		var heavy := kind == "heavy"
+		for frame in 61:
+			var t := duration * frame / 60.0
+			for pose: Transform3D in [Motion.slash(carry, t, impact, duration, heavy),
+					Motion.thrust(carry, t, impact, duration)]:
+				var sleeve := Motion.sleeve(pose)
+				if not is_equal_approx(sleeve.basis.y.length(), Motion.FOREARM):
+					return false
+				if not (sleeve * Vector3.UP).is_equal_approx(pose * Motion.WRIST):
+					return false
+				if pose.origin.z < -0.81 or sleeve.origin.y > sleeve.origin.z * half_height:
+					return false
 		var before := Motion.slash(carry, impact - 0.08, impact, duration, heavy)
 		var contact := Motion.slash(carry, impact, impact, duration, heavy)
 		var after := Motion.slash(carry, impact + 0.08, impact, duration, heavy)
@@ -85,5 +96,5 @@ func _check_poses() -> bool:
 			return false
 		if not Motion.slash(carry, duration, impact, duration, heavy).is_equal_approx(carry):
 			return false
-	print("PASS framing, edge direction, follow-through and thrust recovery")
+	print("PASS fixed forearm length, framing, edge direction, follow-through and thrust recovery")
 	return true

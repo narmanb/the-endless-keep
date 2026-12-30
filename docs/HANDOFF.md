@@ -50,3 +50,9 @@ Android version code 5. The new Hearthblade uses a 1.27 m blade, a recessed full
 Light attacks reach contact at 0.32 s and take 0.89 s in total. Heavy attacks reach contact at 0.54 s and take 1.31 s in total. Touch measures these times from release. Damage, target selection, reach and save format are unchanged from test2.
 
 Run `godot --headless --fixed-fps 60 --script tests/passage_wall.gd` to check framing, edge travel, thrust recovery, input selection, attack lockout and both passage walls. The two expedition seeds, 96 combat checks, navigation, generation, atmosphere and display tests passed. A 1040 × 480 Godot capture shows the pitch change, light and heavy cuts, and a forward thrust. Physical Android testing remains open, including the first passage and the feel of combat against live opponents.
+
+## 0.9.1-test4 · arm reach
+
+Android version code 6. The previous sleeve stretched from a fixed elbow to the sword grip. The new camera-space elbow calculation holds the forearm at 35 cm and lets the elbow bend. At contact, the hand stays 14 cm closer during a light slash and 16 cm closer during a heavy slash or a thrust. Carry, blade length, hit range and timing are unchanged.
+
+The first-passage test now samples 61 poses per attack variant and checks forearm length, wrist attachment, maximum forward extension and elbow framing. It passed along with the 96 combat checks. Godot captures compare both builds with the same inputs. Check the appearance on Android, especially the transition back from a running thrust.

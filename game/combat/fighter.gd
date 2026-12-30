@@ -160,11 +160,7 @@ func _pose_blade(delta: float, guarding: bool) -> void:
 	if guarding or dodge_time > 0.0:
 		pose.origin.y -= 0.24
 	blade.transform = pose
-	var wrist := pose * Vector3(0, -0.14, 0)
-	var elbow := Vector3(0.42, -0.62, -0.06)
-	var arm := wrist - elbow
-	var right := arm.cross(Vector3.BACK).normalized()
-	sleeve.transform = Transform3D(Basis(right, arm, right.cross(arm).normalized()), elbow)
+	sleeve.transform = Motion.sleeve(pose)
 	_clear_weapon_from_wall()
 	sleeve.visible = blade.visible
 

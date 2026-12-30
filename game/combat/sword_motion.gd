@@ -1,5 +1,24 @@
 extends RefCounted
 
+const WRIST := Vector3(0, -0.14, -0.028)
+const FOREARM := 0.35
+const UPPER_ARM := 0.34
+const SHOULDER := Vector3(0.25, -0.30, -0.08)
+
+# Solve the elbow in camera space. The wrist stays on the grip and the
+# off-screen shoulder can follow lowered poses without stretching the cuff.
+static func sleeve(pose: Transform3D) -> Transform3D:
+	var wrist := pose * WRIST
+	var toward := SHOULDER - wrist
+	var axis := toward.normalized()
+	var distance := clampf(toward.length(), 0.02, UPPER_ARM + FOREARM - 0.01)
+	var along := (distance * distance + FOREARM * FOREARM - UPPER_ARM * UPPER_ARM) / (2.0 * distance)
+	var bend := Vector3(0.44, -1, 0).slide(axis).normalized()
+	var elbow := wrist + axis * along + bend * sqrt(maxf(0.0, FOREARM * FOREARM - along * along))
+	var arm := wrist - elbow
+	var right := arm.cross(Vector3.BACK).normalized()
+	return Transform3D(Basis(right, arm, right.cross(arm).normalized()), elbow)
+
 # Camera space. Aim the point first, then align the sharp edge with the cut.
 static func _pose(hand: Vector3, point: Vector3, edge: Vector3) -> Transform3D:
 	var axis := point.normalized()
@@ -35,16 +54,16 @@ static func _cut(phase: float, heavy: bool) -> Transform3D:
 	var across := Vector3(cos(incline), sin(incline), 0)
 	var lift := Vector3(-across.y, across.x, 0)
 	var angle := phase * (1.40 if phase > 0.0 else 1.69)
-	var hand := Vector3(0.22, -0.265, -0.43) + across * (0.49 * sin(angle))
+	var hand := Vector3(0.23, -0.285, -0.43) + across * (0.45 * sin(angle))
 	hand.y += 0.09 * maxf(-phase, 0.0)
-	hand.z -= (0.53 if heavy else 0.46) * cos(angle)
+	hand.z -= (0.37 if heavy else 0.32) * cos(angle)
 	var point := across * sin(angle) + Vector3.FORWARD * cos(angle) + lift * 0.69
 	var edge := -across * cos(angle) + Vector3.FORWARD * sin(angle)
 	return _pose(hand, point, edge)
 
 static func thrust(rest: Transform3D, time: float, impact: float, duration: float) -> Transform3D:
 	var ready := _pose(Vector3(0.38, -0.37, -0.44), Vector3(-0.21, 0.16, -1), Vector3(-0.75, -0.65, 0))
-	var extended := _pose(Vector3(0.14, -0.19, -0.94), Vector3(-0.11, 0.15, -1), Vector3(-0.75, -0.65, 0))
+	var extended := _pose(Vector3(0.17, -0.23, -0.78), Vector3(-0.134, 0.181, -1), Vector3(-0.75, -0.65, 0))
 	var draw := impact * 0.44
 	if time < draw:
 		return rest.interpolate_with(ready, smoothstep(0, draw, time))

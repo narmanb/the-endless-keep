@@ -125,6 +125,34 @@ func _run() -> void:
 	_check(_embers().size() > 0, "a heavy Kingsbrand strike throws fire")
 	await _ticks(60)
 
+	# Chains and early presses.
+	keep.state.progress.equipped = "hearthblade"
+	fighter.chain_time = 0.0
+	var tally := []
+	for step in 3:
+		brute.health = brute.stats.health
+		brute.behavior = "windup"
+		brute.attack_duration = 9.0
+		brute.timer = 9.0
+		keep.player.restore_stamina()
+		if step == 0:
+			fighter.request("light")
+		await _ticks(12)
+		await _portrait(null, "chain-%d-a" % step)
+		await _ticks(7)
+		await _portrait(null, "chain-%d-b" % step)
+		await _ticks(5)
+		await _portrait(null, "chain-%d-c" % step)
+		tally.append(brute.stats.health - brute.health)
+		await _ticks(16)
+		if step < 2:
+			fighter.request("light")
+			_check(capture or fighter.buffer_time > 0.0 and fighter.windup == 0.0, "an early press waits its turn")
+		await _ticks(14)
+	_check(is_equal_approx(tally[0], tally[1]) and is_equal_approx(tally[2], tally[0] * 1.3), "the third cut in a row hits harder %s" % [tally])
+	await _ticks(80)
+	_check(fighter.chain_time == 0.0 and fighter.windup == 0.0, "a chain lapses")
+
 	# Lessons.
 	keep.state.progress.rescued.append("iven")
 	for perk: String in Journal.PERKS:

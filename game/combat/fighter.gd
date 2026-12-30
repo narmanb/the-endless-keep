@@ -15,6 +15,10 @@ const MAX_FLASKS := 2
 const PARRY_WINDOW := 0.19
 const REEL_TIME := 0.46
 const SWING_LEAD := 0.115
+# A press this close to the end of a move is kept and used when it ends.
+const BUFFER := 0.30
+const CHAIN_TIME := 0.55
+const FINISHER := 1.3
 
 var arena: Node3D
 var explorer: CharacterBody3D
@@ -46,6 +50,10 @@ var shield_shock := 0.0
 var held := ""
 var swing_windup := 0.32
 var riposte := 0.0
+var buffered := ""
+var buffer_time := 0.0
+var chain := 0
+var chain_time := 0.0
 
 func _ready() -> void:
 	blade_mount = Models.pivot(explorer.camera, Vector3.ZERO)
@@ -89,8 +97,14 @@ func felled() -> void:
 		health = minf(MAX_HEALTH, health + 8.0)
 
 func request(move: String) -> void:
-	if health <= 0.0 or windup > 0.0 or recovery > 0.0 or dodge_time > 0.0 or explorer.guarding:
+	if health <= 0.0 or explorer.guarding:
 		return
+	if windup > 0.0 or recovery > 0.0 or dodge_time > 0.0:
+		if move in ["light", "heavy", "dodge"]:
+			buffered = move
+			buffer_time = BUFFER
+		return
+	buffer_time = 0.0
 	if move == "dodge":
 		if explorer.spend_stamina(22.0):
 			var input: Vector2 = explorer.movement_input()
@@ -122,6 +136,14 @@ func request(move: String) -> void:
 				strike.reach += 0.12
 				strike["thrust"] = true
 		swing_windup = strike.windup
+		# Light cuts alternate. The third in a row lands harder.
+		if move == "light":
+			chain = chain % 3 + 1 if chain_time > 0.0 else 1
+			if chain == 3:
+				strike.hit *= FINISHER
+				strike["finisher"] = true
+		else:
+			chain = 0
 		swing_kind = move
 		swing_duration = strike.windup + strike.recovery
 		swing_clock = swing_duration
@@ -187,6 +209,9 @@ func receive(amount: float, source_position: Vector3, creature: Node3D = null) -
 	var strength := clampf(amount / 30.0, 0.3, 1.0)
 	if action == "heal" or amount > 13.0 or warded:
 		action = ""
+		chain = 0
+		chain_time = 0.0
+		buffer_time = 0.0
 		windup = 0.0
 		swing_clock = 0.0
 		bite_lag = 0.0
@@ -222,6 +247,13 @@ func _physics_process(delta: float) -> void:
 		_take_up(arena.state.progress.equipped)
 	parry_delay = maxf(0.0, parry_delay - delta)
 	recovery = maxf(0.0, recovery - delta)
+	buffer_time = maxf(0.0, buffer_time - delta)
+	chain_time = maxf(0.0, chain_time - delta)
+	if windup > 0.0 or recovery > 0.0:
+		chain_time = CHAIN_TIME
+	elif buffer_time > 0.0 and dodge_time <= delta:
+		dodge_time = 0.0
+		request(buffered)
 	hurt_cooldown = maxf(0.0, hurt_cooldown - delta)
 	dodge_time = maxf(0.0, dodge_time - delta)
 	if dodge_time == 0.0:
@@ -258,6 +290,8 @@ func _pose_blade(delta: float, guarding: bool) -> void:
 		var impact := swing_windup
 		if thrusting:
 			pose = Motion.thrust(rest, elapsed, impact, swing_duration)
+		elif swing_kind == "light" and chain == 2:
+			pose = Motion.backhand(rest, elapsed, impact, swing_duration)
 		else:
 			pose = Motion.slash(rest, elapsed, impact, swing_duration, swing_kind == "heavy")
 	else:

@@ -291,7 +291,7 @@ func player_hit(move: String, attack: Dictionary) -> void:
 
 # Contact is shown on the enemy and felt in the sword and view. No text.
 func _land(target: Creature, move: String, attack: Dictionary, eye: Vector3, aim: Vector3) -> void:
-	var heavy := move == "heavy"
+	var heavy: bool = move == "heavy" or attack.get("finisher", false)
 	var thrust: bool = attack.get("thrust", false)
 	var steel: bool = target.armored() and not attack.get("pierce", false)
 	var away := aim
@@ -305,11 +305,11 @@ func _land(target: Creature, move: String, attack: Dictionary, eye: Vector3, aim
 	at.y = center.y + clampf(drift.y, -0.45, 0.30) * target.stats.size
 	var push := 4.2 if heavy else (3.0 if thrust else (2.2 if move == "spell" else 1.7))
 	var opened := target.behavior in ["recover", "stagger"]
-	target.damage(attack.hit * fighter.edge(opened, move), heavy and not target.poised(), away * push, attack.get("pierce", false))
+	target.damage(attack.hit * fighter.edge(opened, move), move == "heavy" and not target.poised(), away * push, attack.get("pierce", false))
 	var kind := "bolt" if move == "spell" else ("steel" if steel else "flesh")
 	var cut: Variant = null
 	if move != "spell" and not thrust:
-		cut = 0.83 if heavy else 0.64
+		cut = 0.83 if move == "heavy" else 0.64
 	impact.strike(at, away, kind, heavy, cut)
 	var level := -2.0 if heavy else -5.0
 	sound.play_effect("clang" if steel else "cut", at, level, randf_range(0.93, 1.07) * (0.82 if heavy else 1.0))

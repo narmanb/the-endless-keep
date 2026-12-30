@@ -26,6 +26,10 @@ Contact is shown in the world, not in text. `game/combat/arena.gd` picks the con
 
 Sword Ward, taught by Iven, turns a blow taken mid-swing into a sword block for half damage. The swing still stops.
 
+## Chains and early presses
+
+Light cuts alternate between a falling cut and a rising backhand. The third in a row deals 30% more and lands with the weight of a heavy blow, but does not stagger. A chain ends after 0.55 seconds without a strike, or when you are knocked out of a swing. Strike and dodge presses made in the last 0.3 seconds of a move are kept and used when it ends.
+
 ## Later foes
 
 | Foe | Attack | Answer |

@@ -49,6 +49,21 @@ static func slash(rest: Transform3D, time: float, impact: float, duration: float
 		return _cut(-1.0, heavy).interpolate_with(low, smoothstep(0, 0.40, t))
 	return low.interpolate_with(rest, smoothstep(0.40, 1.0, t))
 
+# The answering cut. It climbs back along the same arc and ends near the carry.
+static func backhand(rest: Transform3D, time: float, impact: float, duration: float) -> Transform3D:
+	var half_cut := 0.17
+	var start := impact - half_cut
+	var finish := impact + half_cut
+	if time < start:
+		var low := _pose(Vector3(0.31, -0.55, -0.51), Vector3(0.34, -0.24, -0.92), Vector3(-1, 0, -0.25))
+		var t := time / start
+		if t < 0.45:
+			return rest.interpolate_with(low, smoothstep(0, 0.45, t))
+		return low.interpolate_with(_cut(-1.0, false), smoothstep(0.45, 1.0, t))
+	if time < finish:
+		return _cut(-1.0 + 2.0 * smoothstep(start, finish, time), false)
+	return _cut(1.0, false).interpolate_with(rest, smoothstep(finish, duration * 0.94, time))
+
 static func _cut(phase: float, heavy: bool) -> Transform3D:
 	var incline := 0.83 if heavy else 0.64
 	var across := Vector3(cos(incline), sin(incline), 0)
